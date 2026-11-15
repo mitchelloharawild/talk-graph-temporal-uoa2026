@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F9 Not a fair comparison</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;family=Source+Code+Pro:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #FFFFFF; color: #1A1A1A; font-family: 'Source Sans 3', sans-serif; display: flex">
+  <div style="width: 550px; flex-shrink: 0; box-sizing: border-box; padding: 48px 36px 40px 64px; display: flex; flex-direction: column; gap: 20px">
+    <h3 style="margin: 0; font-size: 44px; font-weight: 600; line-height: 1.1">Not a fair comparison</h3>
+    <ul style="margin: 0; padding-left: 26px; font-size: 24px; line-height: 1.4; display: flex; flex-direction: column; gap: 10px">
+      <li>Different series: the gap is there <em>before</em> reconciling</li>
+      <li>Pruning keeps forecastable series by design; <span style="font-family: 'Source Code Pro', monospace; font-size: 20px">cut-100</span> favours high volume</li>
+      <li>Only ~540 series in common per origin</li>
+    </ul>
+    <div style="position: relative; margin-top: auto; border-left: 5px solid #2E7D32; background: #EEF5EE; border-radius: 4px; padding: 14px 20px; display: flex; flex-direction: column; gap: 6px">
+      <span style="position: absolute; right: 10px; top: -12px; background: #FFFFFF; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #084887; border: 1px dashed #084887; border-radius: 3px; padding: 1px 6px">fragment</span>
+      <div style="font-size: 22px; font-weight: 700; color: #2E7D32">But the pruned set is more useful</div>
+      <div style="font-size: 22px; line-height: 1.35">Item × store forecasts for the products that sell, which is where ordering decisions happen.</div>
+    </div>
+  </div>
+  <div style="flex-grow: 1; background: #E5E5E5; box-sizing: border-box; padding: 48px 48px; display: flex; flex-direction: column; justify-content: center; gap: 44px">
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <div style="font-size: 22px; font-weight: 600">Series kept per origin</div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 19px; color: #5E5E5E">Fewer dimensions · 5,643</div>
+        <div style="display: flex; height: 30px"><div style="width: 54px; background: #1A1A1A"></div><div style="width: 506px; background: #8E8E8E"></div></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 19px; color: #5E5E5E">Pruning · 5,315</div>
+        <div style="display: flex; height: 30px"><div style="width: 54px; background: #1A1A1A"></div><div style="width: 473px; background: #084887"></div></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; font-size: 19px"><div style="width: 16px; height: 16px; background: #1A1A1A"></div>shared: ~540 (about 10% of each)</div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <div style="font-size: 22px; font-weight: 600">Base forecasts, before reconciling (sCRPS)</div>
+      <div style="display: grid; grid-template-columns: 190px minmax(0, 1fr) 64px; align-items: center; row-gap: 10px; column-gap: 12px; font-size: 19px">
+        <span style="color: #5E5E5E">Fewer dimensions</span>
+        <div style="height: 22px; width: 100%; background: #8E8E8E"></div>
+        <span style="font-variant-numeric: tabular-nums">0.557</span>
+        <span style="color: #5E5E5E">Pruning</span>
+        <div style="height: 22px; width: 87.8%; background: #084887"></div>
+        <span style="font-variant-numeric: tabular-nums">0.489</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

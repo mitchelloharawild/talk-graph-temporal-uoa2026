@@ -1,0 +1,38 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-10-22T12:29:33Z"},
+  "title": "Favorita slide mockups",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1280, "h": 720, "title": "F1 · Grocery sales at scale"},
+    "F2-graph.dc.html": {"x": 1360, "y": 0, "w": 1280, "h": 720, "title": "F2 · The dimension graph"},
+    "F3-time.dc.html": {"x": 2720, "y": 0, "w": 1280, "h": 720, "title": "F3 · Forecasting everything: time"},
+    "F4-memory.dc.html": {"x": 4080, "y": 0, "w": 1280, "h": 720, "title": "F4 · Forecasting everything: memory"},
+    "F5-dimsub.dc.html": {"x": 5440, "y": 0, "w": 1280, "h": 720, "title": "F5 · The usual approach: fewer dimensions"},
+    "F6-pruned.dc.html": {"x": 0, "y": 840, "w": 1280, "h": 720, "title": "F6 · Pruning on a similar budget"},
+    "F7-sidebyside.dc.html": {"x": 1360, "y": 840, "w": 1280, "h": 720, "title": "F7 · Two ways to spend ~5,500 series"},
+    "C1-time.dc.html": {"x": 2720, "y": 840, "w": 1280, "h": 720, "title": "F8 · Cost of each strategy: time"},
+    "C2-memory.dc.html": {"x": 4080, "y": 840, "w": 1280, "h": 720, "title": "F9 · Cost of each strategy: memory"},
+    "F8-accuracy.dc.html": {"x": 5440, "y": 840, "w": 1280, "h": 720, "title": "F10 · Which forecasts are more accurate?"},
+    "F9-fair.dc.html": {"x": 0, "y": 1680, "w": 1280, "h": 720, "title": "F11 · Not a fair comparison"},
+    "F10-shared.dc.html": {"x": 1360, "y": 1680, "w": 1280, "h": 720, "title": "F12 · Like for like: shared series"},
+    "F11-skill.dc.html": {"x": 2720, "y": 1680, "w": 1280, "h": 720, "title": "F13 · A fairer comparison: skill"},
+    "FavGraph.dc.html": {"x": 0, "y": 2520, "w": 560, "h": 430, "title": "Component · 65-node dimension graph"}
+  },
+  "order": [
+    "Main.dc.html", "F2-graph.dc.html", "F3-time.dc.html", "F4-memory.dc.html", "F5-dimsub.dc.html",
+    "F6-pruned.dc.html", "F7-sidebyside.dc.html", "C1-time.dc.html", "C2-memory.dc.html", "F8-accuracy.dc.html",
+    "F9-fair.dc.html", "F10-shared.dc.html", "F11-skill.dc.html",
+    "FavGraph.dc.html"
+  ],
+  "notes": {
+    "title": {"x": 0, "y": -300, "text": "Favorita case study · F1–F13", "kind": "title1", "maxW": 6720},
+    "open1": {"x": 680, "y": 2520, "w": 420, "maxH": 300, "fill": "orange", "text": "F5–F7 budgets are distinct series (5,643 vs 5,315). F8–F9 count every series in every node, like F1–F4: 5,762 vs 14,432. Pick one convention."},
+    "open2": {"x": 1180, "y": 2520, "w": 420, "maxH": 300, "fill": "orange", "text": "F6: kept / pruned item × store examples still to pick from cut-100 at origin 12."},
+    "open3": {"x": 1680, "y": 2520, "w": 420, "maxH": 300, "fill": "orange", "text": "F12: provisional Gaussian sCRPS. Re-score the intersection from reconciled sample paths before building."},
+    "open4": {"x": 2180, "y": 2520, "w": 420, "maxH": 300, "fill": "orange", "text": "F3 'reconcile means 3 h': the pipeline's timing files say 18.7 / 3.6 / 3.1 h at origins 12 / 18 / 24. The talk's CSV has 2.9 h."},
+    "open5": {"x": 2680, "y": 2520, "w": 420, "maxH": 300, "fill": "blue", "text": "F10 uses result_colours (base orange, MinT green). F12 and F13 use strategy colours (pruning navy, fewer dimensions grey)."}
+  },
+  "designSystems": []
+}

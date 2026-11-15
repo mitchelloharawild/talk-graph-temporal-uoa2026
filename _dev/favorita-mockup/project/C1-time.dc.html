@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cost of each strategy: time</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;family=Source+Code+Pro:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #FFFFFF; color: #1A1A1A; font-family: 'Source Sans 3', sans-serif; box-sizing: border-box; padding: 48px 64px; display: flex; flex-direction: column; gap: 22px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h3 style="margin: 0; font-size: 44px; font-weight: 600; line-height: 1.1">Cost of each strategy: time</h3>
+    <p style="margin: 0; font-size: 24px; color: #5E5E5E">One forecast origin, in compute time</p>
+  </div>
+  <div style="display: grid; grid-template-columns: 36px 420px 300px 300px; column-gap: 16px; align-items: center; font-size: 24px">
+    <div></div>
+    <div style="font-weight: 600; padding: 10px 0; border-bottom: 2px solid #1A1A1A">Stage</div>
+    <div style="font-weight: 600; padding: 10px 0; border-bottom: 2px solid #1A1A1A; text-align: right">Fewer dimensions <span style="font-weight: 400; color: #5E5E5E; font-size: 19px">5,762</span></div>
+    <div style="font-weight: 600; padding: 10px 0; border-bottom: 2px solid #1A1A1A; text-align: right">Pruning <span style="font-weight: 400; color: #5E5E5E; font-size: 19px">14,432</span></div>
+
+    <div></div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5">Choose series and constraints</div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">1 s</div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">45 s</div>
+
+    <div></div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5">Base forecasts (ETS)</div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">26 min</div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">1.6 h</div>
+
+    <div></div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5">Sample paths</div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">17 min</div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">44 min</div>
+
+    <div></div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5">Reconcile means</div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">31 s</div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">3 s</div>
+
+    <div></div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5">Reconcile sample paths <span style="color: #5E5E5E">3,000 draws</span></div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">35 s</div>
+    <div style="padding: 11px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">2.8 h</div>
+
+    <div></div>
+    <div style="padding: 11px 0; border-bottom: 2px solid #1A1A1A; font-weight: 700; color: #084887">Total</div>
+    <div style="padding: 11px 0; border-bottom: 2px solid #1A1A1A; text-align: right; font-weight: 700; color: #084887; font-variant-numeric: tabular-nums">~45 min</div>
+    <div style="padding: 11px 0; border-bottom: 2px solid #1A1A1A; text-align: right; font-weight: 700; color: #084887; font-variant-numeric: tabular-nums">~5.2 h</div>
+
+    <div style="width: 26px; height: 26px; border-radius: 50%; border: 1px dashed #084887; color: #084887; font-size: 14px; display: flex; align-items: center; justify-content: center">1</div>
+    <div style="padding: 11px 0; color: #C0392B; font-weight: 600">Complete <span style="font-weight: 400; color: #5E5E5E">1,277,667, for comparison</span></div>
+    <div style="grid-column: span 2; padding: 11px 0; text-align: right; color: #C0392B; font-weight: 700; font-variant-numeric: tabular-nums">~230 h ≈ 10 days</div>
+  </div>
+  <div style="margin-top: auto; border-left: 5px solid #2E7D32; background: #EEF5EE; border-radius: 4px; padding: 14px 22px; font-size: 24px; line-height: 1.35">Both are feasible: about 45× (pruning) and 300× (fewer dimensions) cheaper than forecasting everything.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

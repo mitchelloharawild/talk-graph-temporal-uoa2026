@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cost of each strategy: memory</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;family=Source+Code+Pro:wght@400;600&amp;family=STIX+Two+Text:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #FFFFFF; color: #1A1A1A; font-family: 'Source Sans 3', sans-serif; box-sizing: border-box; padding: 48px 64px; display: flex; flex-direction: column; gap: 22px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h3 style="margin: 0; font-size: 44px; font-weight: 600; line-height: 1.1">Cost of each strategy: memory</h3>
+    <p style="margin: 0; font-size: 24px; color: #5E5E5E">8 bytes per number</p>
+  </div>
+  <div style="display: grid; grid-template-columns: 36px 420px 300px 300px; column-gap: 16px; align-items: center; font-size: 24px">
+    <div></div>
+    <div style="font-weight: 600; padding: 10px 0; border-bottom: 2px solid #1A1A1A">Needed for</div>
+    <div style="font-weight: 600; padding: 10px 0; border-bottom: 2px solid #1A1A1A; text-align: right">Fewer dimensions <span style="font-weight: 400; color: #5E5E5E; font-size: 19px">5,762</span></div>
+    <div style="font-weight: 600; padding: 10px 0; border-bottom: 2px solid #1A1A1A; text-align: right">Pruning <span style="font-weight: 400; color: #5E5E5E; font-size: 19px">14,432</span></div>
+
+    <div></div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5">Point forecasts</div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">0.6 MB</div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">1.4 MB</div>
+
+    <div></div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5">Probabilistic forecasts <span style="color: #5E5E5E">(sample paths)</span></div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">1.7 GB</div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">4.2 GB</div>
+
+    <div></div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5">Reconciling, diagonal weights</div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">0.3 GB</div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">1.7 GB</div>
+
+    <div></div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5">Reconciling, full weights <span style="color: #5E5E5E">(shrinkage)</span></div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">0.5 GB</div>
+    <div style="padding: 13px 0; border-bottom: 1px solid #E5E5E5; text-align: right; font-variant-numeric: tabular-nums">3.3 GB</div>
+
+    <div></div>
+    <div style="padding: 13px 0; border-bottom: 2px solid #1A1A1A; font-weight: 700; color: #084887">Total <span style="font-weight: 400; color: #5E5E5E; font-size: 20px">(with full weights)</span></div>
+    <div style="padding: 13px 0; border-bottom: 2px solid #1A1A1A; text-align: right; font-weight: 700; color: #084887; font-variant-numeric: tabular-nums">2.2 GB</div>
+    <div style="padding: 13px 0; border-bottom: 2px solid #1A1A1A; text-align: right; font-weight: 700; color: #084887; font-variant-numeric: tabular-nums">7.5 GB</div>
+
+    <div style="width: 26px; height: 26px; border-radius: 50%; border: 1px dashed #084887; color: #084887; font-size: 14px; display: flex; align-items: center; justify-content: center">1</div>
+    <div style="padding: 13px 0; color: #C0392B; font-weight: 600">Complete <span style="font-weight: 400; color: #5E5E5E">1,277,667, for comparison</span></div>
+    <div style="grid-column: span 2; padding: 13px 0; text-align: right; color: #C0392B; font-weight: 700; font-variant-numeric: tabular-nums">26.5 TB</div>
+  </div>
+  <div style="margin-top: auto; border-left: 5px solid #2E7D32; background: #EEF5EE; border-radius: 4px; padding: 14px 22px; font-size: 24px; line-height: 1.35">Gigabytes, not terabytes: full shrinkage weights become feasible again.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

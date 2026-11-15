@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F2 The dimension graph</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;family=Source+Code+Pro:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #FFFFFF; color: #1A1A1A; font-family: 'Source Sans 3', sans-serif; display: flex">
+  <div style="width: 792px; height: 720px; box-sizing: border-box; padding: 24px; background: #E5E5E5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+    <dc-import name="FavGraph" which="complete" width="720" height="560" node-size="22" hint-size="720px,560px"></dc-import>
+    <div style="display: flex; align-items: center; gap: 12px; font-size: 20px">
+      <span>1</span>
+      <div style="width: 240px; height: 14px; background: linear-gradient(to right, #E5E5E5, #084887); border: 1px solid #BFBFBF"></div>
+      <span>174,162 series</span>
+    </div>
+  </div>
+  <div style="flex-grow: 1; box-sizing: border-box; padding: 56px 48px; display: flex; flex-direction: column; gap: 24px; justify-content: center">
+    <h3 style="margin: 0; font-size: 44px; font-weight: 600; line-height: 1.1">The dimension graph</h3>
+    <p style="margin: 0; font-size: 26px; line-height: 1.4">Every way to cross the product and location dimensions: 65 nodes, 157 edges.</p>
+    <p style="margin: 0; font-size: 26px; line-height: 1.4">Colour: series in each node (log scale).</p>
+    <p style="margin: 0; font-size: 26px; line-height: 1.4">The deepest node, <span style="font-family: 'Source Code Pro', monospace; font-size: 21px">item_nbr × type × cluster × store_nbr</span>, alone holds 174,162.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

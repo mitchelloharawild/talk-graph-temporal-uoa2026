@@ -1,0 +1,2932 @@
+---
+from: markdown+emoji
+execute:
+  # htmlwidget ids collide across cached and re-run chunks, so only the data is cached
+  cache: false
+format:
+  letterbox-revealjs:
+    theme: custom.scss
+    progress: false
+    menu: false
+    width: 1280
+    height: 720
+filters:
+  - custom-callouts
+callout-appearance: simple
+bibliography: citations.bib
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(visNetwork)
+library(tidygraph)
+library(gt)
+# Development versions of the tidyverts packages (see renv.lock)
+library(tsibble)
+library(fable)
+library(ggtime)
+# Prototype graph pruning, from mitchelloharawild/paper-graph-pruning
+source("R/prune.R")
+# Animated graph walks that explain pruning
+source("R/graph-walk.R")
+# Interactive explorer of the series graph through the dimension graph
+source("R/graph-explore.R")
+options(width = 75)
+
+# Deck palette, mirrored in custom.scss
+deck_colours <- c(ink = "#1A1A1A", grey = "#5E5E5E", panel = "#E5E5E5", band = "#BFBFBF")
+# Node colours by depth, shared by every graph in the talk (hex, as visNetwork
+# doesn't know R colour names like grey70)
+level_colours <- c("#8E8E8E", "#084887", "#8093F1", "#FBB13C", "#B388EB")
+# Edge colours mean "which constraint / disaggregation path"
+constraint_colours <- c("#1B998B", "#C33C8A", "#5E5E5E")
+graph_font <- list(face = "Source Sans Pro", color = deck_colours[["ink"]])
+
+knitr::opts_chunk$set(dev = "svg")
+theme_deck <- function(base_size = 20) {
+  theme_minimal(base_size = base_size, base_family = "Source Sans 3") +
+    theme(
+      legend.position = "top",
+      panel.grid.minor = element_blank(),
+      plot.margin = margin(5, 20, 5, 5),
+      text = element_text(colour = deck_colours[["ink"]]),
+      axis.text = element_text(colour = deck_colours[["grey"]])
+    )
+}
+theme_set(theme_deck())
+# Depth of each node from its nearest root, so disjoint graphs are coloured per component
+graph_level <- function(data) {
+  roots <- which(igraph::degree(data, mode = "in") == 0)
+  apply(igraph::distances(data, v = roots, mode = "out"), 2, min)
+}
+colour_by_level <- function(nodes) {
+  if (!"color" %in% names(nodes)) nodes$color <- level_colours[pmin(nodes$level, length(level_colours) - 1) + 1]
+  nodes
+}
+
+visnetwork_hierarchy <- function(data, ...) {
+  nodes <- as_tibble(mutate(activate(data, "nodes"), id = row_number(), level = graph_level(data))) |>
+    colour_by_level()
+  edges <- as_tibble(activate(data, "edges"))
+  graph <- visNetwork(nodes, edges, ...) |>
+    visHierarchicalLayout(direction = "UD", shakeTowards = "leaves") |>
+    visOptions(
+      highlightNearest = list(enabled = TRUE, degree = list(from = 50000, to = 0), hover = FALSE, algorithm = "hierarchical"),
+      collapse = list(enabled = TRUE, fit = FALSE, resetHighlight = TRUE, keepCoord = TRUE,
+                      clusterOptions = list(fixed = TRUE, physics = TRUE))
+    ) |>
+    visEdges(scaling = list(label = list(enabled = FALSE)), arrows = "to") |>
+    visNodes(font = c(graph_font, size = 18))
+
+  graph$x$tree <- list(updateShape = TRUE, shapeVar = "dot", shapeY = "square")
+  graph
+}
+# DAGs are drawn top-down by depth too, so the top series is always at the top
+visnetwork_graph <- function(data, layout = "hierarchical", ..., layout_args = list()) {
+  nodes <- as_tibble(mutate(activate(data, "nodes"), id = row_number(), level = graph_level(data))) |>
+    colour_by_level()
+  if (layout != "hierarchical") nodes <- select(nodes, -level)
+  edges <- as_tibble(activate(data, "edges"))
+  graph <- visNetwork(nodes, edges, ...)
+  graph <- if (layout == "hierarchical") {
+    exec(visHierarchicalLayout, graph, direction = "UD", !!!layout_args)
+  } else {
+    exec(visIgraphLayout, graph, layout = layout, randomSeed = 123091238, !!!layout_args)
+  }
+  graph <- graph |>
+    visOptions(
+      highlightNearest = list(enabled = TRUE, degree = list(from = 50000, to = 0), hover = FALSE)
+    ) |>
+    visEdges(width = 3, smooth = FALSE, scaling = list(label = list(enabled = FALSE)), arrows = "to") |>
+    visNodes(size = 20, font = c(graph_font, size = 18))
+
+  graph$x$tree <- list(updateShape = TRUE, shapeVar = "dot", shapeY = "square")
+  graph
+}
+```
+
+```{r}
+#| label: data
+#| include: false
+#| cache: true
+fpp3_complete_ts <- readr::read_csv("fpp3_complete_raw.csv") |>
+  rename(screenPageViews = pageviews, activeUsers = users) |>
+  # Fill all structurally valid interactions to complete the bottom level series
+  complete(date, deviceCategory, nesting(continent, subContinent, country), fill = list(screenPageViews = 0, activeUsers = 0)) |>
+  group_by(date, deviceCategory, continent, subContinent, country) |>
+  summarise(
+    screenPageViews = sum(screenPageViews),
+    activeUsers = sum(activeUsers),
+    .groups = "drop"
+  ) |>
+  as_tsibble(index = date, key = c(deviceCategory, continent, subContinent, country)) |>
+  fill_gaps(screenPageViews = 0, activeUsers = 0, .full = TRUE)
+fpp3_complete_agg_ts <- fpp3_complete_ts |>
+  aggregate_key(
+    deviceCategory*(continent/subContinent/country),
+    screenPageViews = sum(screenPageViews),
+    activeUsers = sum(activeUsers)
+  )
+fpp3_pruned_ts <- fpp3_complete_ts |>
+  prune_aggregates(
+    deviceCategory * (continent / subContinent / country),
+    .predicate = mean(activeUsers) > 10 & mean(activeUsers == 0) < 0.5,
+    .keep = \(x) mean(x) > 0.5,
+    activeUsers = sum(activeUsers)
+  )
+rm(fpp3_complete_ts)
+
+# The walks also show an illustrative smart tv series under Western Europe,
+# which isn't in this extract of the data
+fpp3_walk_ts <- fpp3_complete_agg_ts |>
+  add_example_series(deviceCategory = "smart tv", continent = "Europe", subContinent = "Western Europe")
+
+# Favorita results use their own colours, so they don't read as graph levels.
+# Forecasting stages share a colour wherever they appear (accuracy and compute plots)
+result_colours <- c(
+  "In-sample fit" = "grey60", "Base forecasts" = "#D55E00", "Bottom-up" = "#56B4E9", "MinT (WLS)" = "#009E73",
+  "Base forecasts (ETS)" = "#D55E00", "Sample paths" = "#E69F00", "Reconcile (MinT WLS)" = "#009E73",
+  "Pruning" = "grey20", "Coherency structure" = "grey50",
+  RMSSE = "#0072B2", sCRPS = "#CC79A7"
+)
+# Unnamed discrete scales (e.g. autoplot() of ets vs mint) follow the same stages
+options(
+  ggplot2.discrete.colour = unname(result_colours[c("Base forecasts", "MinT (WLS)")]),
+  ggplot2.discrete.fill = unname(result_colours[c("Base forecasts", "MinT (WLS)")])
+)
+```
+
+##
+
+::: columns
+::: {.column width="37.5%"}
+:::
+::: {.column width="60%"}
+
+::: {.title data-id="title"}
+Graphs for forecasting
+many related time series
+:::
+
+::: {.dateplace}
+18th November 2026 @ University of Auckland
+:::
+
+<br>
+
+Mitchell O'Hara-Wild, Monash University
+
+<br><br>
+
+::: {.callout-link}
+
+## Useful links
+
+![](resources/forum.svg){.icon} [social.mitchelloharawild.com](https://social.mitchelloharawild.com/)
+
+![](resources/projector-screen-outline.svg){.icon} [slides.mitchelloharawild.com/UoA2026](https://slides.mitchelloharawild.com/UoA2026)
+
+![](resources/github.svg){.icon} [mitchelloharawild/talk-graph-temporal-uoa2026](https://github.com/mitchelloharawild/talk-graph-temporal-uoa2026)
+
+:::
+
+:::
+:::
+
+![](backgrounds/emma-gossett-B645igbiKCw-unsplash.jpg){.image-left}
+
+
+<!-- ====================================================================== -->
+<!-- Part 1: Software design for forecasting at scale                       -->
+<!-- ====================================================================== -->
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### Forecasting in practice
+
+Rarely just one time series.
+
+::: {.fragment .fade-up}
+::: {.callout-note}
+## Many related series
+
+Organisations forecast large collections of related series, e.g.
+
+* visitors by origin and purpose of travel
+* page views by country and device
+* product sales across stores and regions
+
+The M5 competition: 42,840 related retail series.
+:::
+:::
+
+::: {.fragment .fade-up}
+::: {.callout-question}
+## What does software for this look like?
+
+Many series and many models, through a single consistent interface.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/sander-weeteling-KABfjuSOx74-unsplash.jpg){.image-right}
+
+
+## {}
+
+### Forecasting is more than fitting a model
+
+![](media/fable/workflow.svg){fig-align="center" width="100%"}
+
+::: columns
+::: {.column width="33%"}
+::: {.fragment .fade-up}
+::: {.callout-note icon=false}
+## Consistent
+
+One interface for every model and every series.
+:::
+:::
+:::
+::: {.column width="33%"}
+::: {.fragment .fade-up}
+::: {.callout-note icon=false}
+## Extensible
+
+New models and methods slot into the same workflow.
+:::
+:::
+:::
+::: {.column width="33%"}
+::: {.fragment .fade-up}
+::: {.callout-note icon=false}
+## Probabilistic
+
+Forecast distributions to directly provide uncertainty.
+:::
+:::
+:::
+:::
+
+
+## {.fragment-remove}
+
+::: columns
+::: {.column width="40%"}
+:::
+::: {.column width="60%"}
+
+### A tidy data model for time series
+
+::: {.fragment .fade-out fragment-index=1}
+The *key* to forecasting many series with fable
+
+![](media/fable/data-overview.svg){width="100%" fig-align="center"}
+:::
+
+::: {.fragment .fade-in-then-out fragment-index=1}
+::: {.callout-note icon=false}
+## tsibble
+
+Key variables identify each series.
+:::
+
+![](media/fable/tsibble.svg){width="70%" fig-align="center"}
+:::
+
+::: {.fragment .fade-in-then-out fragment-index=2}
+::: {.callout-note icon=false}
+## mable
+
+One row per series, one column per model specification.
+:::
+
+![](media/fable/mable-tint.svg){width="100%" fig-align="center"}
+:::
+
+::: {.fragment .fade-in-then-out fragment-index=3}
+::: {.callout-note icon=false}
+## fable
+
+Probabilistic forecasts for each series and model.
+:::
+![](media/fable/fable-table-hilo.svg){width="90%" fig-align="center"}
+:::
+
+::: {.fragment .fade-up fragment-index=4}
+::: {.callout-question icon=-false}
+## How are each series related?
+
+Collections have structure: totals, and the parts that add up to them.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/yoksel-zok-aEMEMsBNqeo-unsplash.jpg){.image-left}
+
+
+<!-- ====================================================================== -->
+<!-- Part 2: Reconciliation with graphs                                     -->
+<!-- ====================================================================== -->
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### The basics of reconciliation
+
+::: {.callout-question}
+
+## How many tourists will visit Melbourne?
+
+::: {.fragment .fade-in}
+Forecast $\text{Visitors}_{T+h|T}$ with a suitable model and data.
+:::
+
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-question}
+## How many visitors are from Australia and overseas?
+
+::: {.fragment .fade-in}
+Forecast $\text{Interstate}_{T+h|T}$ and $\text{International}_{T+h|T}$ with
+
+suitable models and data.
+:::
+:::
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-important}
+## Something doesn't add up here...
+
+Independently produced forecasts are [**incoherent**]{.danger},
+
+$\text{Visitors}_{T+h|T} \neq \text{Interstate}_{T+h|T} + \text{International}_{T+h|T}$.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/linda-xu-K9NhnXS15ZY-unsplash.jpg){.image-right}
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### The basics of reconciliation
+
+::: {.callout-tip}
+
+## Impose constraints to ensure coherency
+
+Adjust the forecasts to satisfy
+
+$\text{Visitors}_{T+h|T} = \text{Interstate}_{T+h|T} + \text{International}_{T+h|T}$
+
+:::
+
+::: {.fragment .fade-in}
+
+::: {.callout-note}
+## Structural representation
+
+$$
+\begin{bmatrix}
+  \text{Visitors}_{t} \\
+  \text{Interstate}_{t} \\
+  \text{International}_{t} \\
+\end{bmatrix}
+=
+\begin{bmatrix}
+  1 & 1 \\
+  1 & 0\\
+  0 & 1 \\
+\end{bmatrix}
+\begin{bmatrix}
+  \text{Interstate}_{t} \\
+  \text{International}_{t} \\
+\end{bmatrix}
+$$
+
+or compactly, $\mathbf{y}_t = \mathbf{S} \mathbf{b}_t$
+
+:::
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-paper}
+Summing matrices are described in @hyndman2011.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/linda-xu-K9NhnXS15ZY-unsplash.jpg){.image-right}
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### The basics of reconciliation
+
+::: {.callout-note}
+
+## Reconciling forecasts
+
+The L2 optimal adjustment is MinT [@Wickramasuriya2018OptimalFR]:
+
+$$
+  \tilde{\mathbf{y}}_{T+h|T}=\mathbf{S}(\mathbf{S}'\mathbf{W}_{h}^{-1}\mathbf{S})^{-1}\mathbf{S}'\mathbf{W}_{h}^{-1}\hat{\mathbf{y}}_{T+h|T}
+$$
+
+where $\mathbf{W}_{h}=\text{Var}[\mathbf{y}_{T+h}-\hat{\mathbf{y}}_{T+h|T}]$.
+
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-tip}
+## Coherent forecasts are more accurate
+
+Not only more reasonable: information is shared between series.
+:::
+:::
+
+::: {.fragment .fade-in}
+Matrices get unreadable at scale, so let's use **graphs**.
+:::
+
+:::
+:::
+
+![](backgrounds/linda-xu-K9NhnXS15ZY-unsplash.jpg){.image-right}
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Hierarchical coherence
+
+::: {.callout-note}
+## Each aggregate has a single constraint
+
+The basic constraint is [**hierarchical**]{.term}.
+
+The edges correspond to the $\mathbf{S}$ matrix.
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+Origin
+:::
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Visitors", "Interstate", "International")),
+  edges = tibble(from = c(1, 1), to = c(2, 3))
+) |>
+  visnetwork_hierarchy(width = 700, height = 400)
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Hierarchical coherence
+
+::: {.callout-note}
+## Each aggregate has a single constraint
+
+[**Hierarchical**]{.term} series often have multiple layers.
+:::
+
+::: {.fragment .fade-in}
+In graph terms, this is a [**polytree**]{.term}.
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+Origin / State
+:::
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Visitors", "Interstate", "International", "NSW", "QLD", "Other states")),
+  edges = tibble(from = c(1, 1, 2, 2, 2), to = c(2, 3, 4, 5, 6))
+) |>
+  visnetwork_hierarchy(width = 700, height = 560)
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="43%"}
+### Grouped coherence
+
+There are many ways to disaggregate a series.
+
+Why do visitors travel: for a **holiday** or **business**?
+
+::: {.fragment .fade-in}
+::: {.callout-question}
+## What about where visitors are from?
+
+Let's consider the combinations.
+:::
+:::
+
+:::
+:::
+
+::: {.figure-right}
+::: {.figure-band}
+Purpose
+:::
+
+::: {.fragment .fade-in}
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Visitors", "Holiday", "Business")),
+  edges = tibble(from = c(1, 1), to = c(2, 3))
+) |>
+  visnetwork_hierarchy(width = 700, height = 400)
+```
+:::
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="43%"}
+### Grouped coherence
+
+::: {.callout-note}
+## Considering origin and purpose
+
+Disaggregate by one, then further by the other.
+
+A [**grouped**]{.term} structure has the same top and bottom series.
+:::
+
+:::
+:::
+
+::: {.figure-right}
+::: {.figure-band}
+Origin / Purpose and Purpose / Origin
+:::
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Visitors", "Interstate", "International", "Interstate\n& Holiday", "Interstate\n& Business", "International\n& Holiday", "International\n& Business")),
+  edges = tibble(from = c(1, 1, 2, 2, 3, 3), to = c(2, 3, 4, 5, 6, 7))
+) |>
+  visnetwork_hierarchy(width = 740, height = 300) |>
+  visNodes(font = list(size = 22))
+```
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Visitors", "Holiday", "Business", "Holiday\n& Interstate", "Holiday\n& International", "Business\n& Interstate", "Business\n& International")),
+  edges = tibble(from = c(1, 1, 2, 2, 3, 3), to = c(2, 3, 4, 5, 6, 7))
+) |>
+  visnetwork_hierarchy(width = 740, height = 300) |>
+  visNodes(font = list(size = 22))
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="43%"}
+### Grouped coherence
+
+::: {.callout-note}
+## Considering origin and purpose
+
+The [**grouped**]{.term} structure can be drawn as a single graph.
+
+Edge colours show the [origin]{style="color: #1B998B;"} and [purpose]{style="color: #C33C8A;"} constraints.
+:::
+
+::: {.fragment .fade-in}
+In graph terms, this is a [**directed acyclic graph**]{.term} (DAG).
+:::
+
+:::
+:::
+
+::: {.figure-right}
+::: {.figure-band}
+Origin * Purpose
+:::
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Visitors", "Interstate", "International", "Holiday", "Business", "Interstate\n& Holiday", "Interstate\n& Business", "International\n& Holiday", "International\n& Business")),
+  edges = tibble(
+    from  = c(1, 1, 1, 1, 2, 4, 2, 5, 3, 4, 3, 5),
+    to    = c(2, 3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9),
+    color = constraint_colours[c(1,1,2,2,1,2,1,2,1,2,1,2)]
+  )
+) |>
+  visnetwork_graph(width = 740, height = 560)
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### Structure as a formula
+
+`aggregate_key()` describes the graph with a symbolic formula, like factors in `lm()`.
+
+::: {.callout-note}
+## Operators
+
+| Formula | Meaning | Expands to |
+|---|---|---|
+| `a + b` | separately | `1 + a + b` |
+| `a / b` | nested | `1 + a + a:b` |
+| `a * b` | crossed | `1 + a + b + a:b` |
+| `a * b - a` | remove a term | `1 + b + a:b` |
+:::
+
+::: {.fragment .fade-up}
+::: {.callout-tip}
+## The intercept is the total
+
+`1` (implied) is the common root node (the total)
+
+`0` drops it, leaving disjoint graphs.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/sander-weeteling-KABfjuSOx74-unsplash.jpg){.image-right}
+
+
+## {auto-animate=true}
+
+### Grouped coherence in software
+
+Australian tourism, by purpose of travel and state.
+
+```{r}
+options(width = 90, pillar.print_max = 5, pillar.print_min = 5)
+```
+
+```{r}
+#| echo: true
+tourism_agg <- tourism |>
+  aggregate_key(Purpose * State, Trips = sum(Trips))
+tourism_agg
+```
+
+
+## {auto-animate=true}
+
+### Grouped coherence in software
+
+```{r}
+#| echo: true
+fit <- tourism_agg |>
+  filter_index(~ "2015 Q4") |>
+  model(ets = ETS(Trips)) |>
+  mutate(mint = reconcile_mint(ets))
+fit
+```
+
+::: {.fragment .fade-up}
+One row per series, one column per model.
+
+`reconcile_mint()` makes the forecasts coherent.
+:::
+
+
+## {auto-animate=true}
+
+### Grouped coherence in software
+
+```{r}
+#| echo: true
+#| fig-height: 3
+#| fig-width: 12
+#| out-width: 100%
+fc <- fit |> forecast(h = "2 years")
+fc |>
+  filter(is_aggregated(Purpose), is_aggregated(State)) |>
+  autoplot(tourism_agg |> filter_index("2010 Q1" ~ .), level = 95)
+```
+
+```{r}
+#| echo: true
+accuracy(fc, tourism_agg) |>
+  summarise(RMSSE = mean(RMSSE), .by = .model) |>
+  as.data.frame()
+```
+
+
+## {.fragment-remove}
+
+::: columns
+::: {.column width="60%"}
+
+### The structure lives in the key
+
+`aggregate_key()` produces every implied aggregate.
+
+::: {.fragment .fade-out fragment-index=1}
+```{r}
+#| echo: true
+class(tourism_agg$State)
+```
+:::
+
+::: {.fragment .fade-up fragment-index=1}
+Keys are vectors of nodes in a graph.
+:::
+
+::: {.fragment .fade-in-then-out fragment-index=1}
+```{r}
+#| echo: true
+keys <- distinct(tourism_agg, Purpose, State)
+graphvec::edges(
+  graphvec::agg_df(
+    Purpose = keys$Purpose, State = keys$State
+  )
+) |>
+  head(5)
+```
+:::
+
+::: {.fragment .fade-up fragment-index=2}
+::: {.callout-question}
+## What about time?
+
+Series can also be disaggregated by their time index.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/sander-weeteling-KABfjuSOx74-unsplash.jpg){.image-right}
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Temporal coherence
+
+::: {.callout-note}
+A time series can be disaggregated by temporal granularity.
+:::
+
+::: {.callout-paper}
+Temporal reconciliation is described in @ATHANASOPOULOS201760.
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-question}
+## What type of coherence structure is this?
+
+::: {.fragment .fade-in}
+A [**polytree**]{.term}, so this structure is [**hierarchical**]{.term}...
+:::
+:::
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+year(1L) / quarter(1L) / month(1L)
+:::
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Year", "Q1", "Q2", "Q3", "Q4", month.abb)),
+  edges = tibble(from = c(rep(1, 4), rep(2:5, each = 3)), to = c(2:17))
+) |>
+  visnetwork_hierarchy(width = 740, height = 400) |>
+  visNodes(font = list(size = 30))
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Temporal coherence
+
+Other granularities disaggregate the same year.
+
+::: {.fragment .fade-in}
+::: {.callout-question}
+## ...or is it?
+::: {.fragment .fade-in}
+Same top and bottom series, so temporal coherence is [**grouped**]{.term}.
+:::
+:::
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+year(1L) / quarter(1L) / month(1L)\
+and\
+year(1L) / month(4L) / month(1L)
+:::
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Year", "Q1", "Q2", "Q3", "Q4", month.abb)),
+  edges = tibble(from = c(rep(1, 4), rep(2:5, each = 3)), to = c(2:17))
+) |>
+  visnetwork_hierarchy(width = 740, height = 300) |>
+  visNodes(font = list(size = 30))
+```
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Year", "Jan-Apr", "May-Aug", "Sep-Dec", month.abb)),
+  edges = tibble(from = c(rep(1, 3), rep(2:4, each = 4)), to = c(2:16))
+) |>
+  visnetwork_hierarchy(width = 740, height = 300) |>
+  visNodes(font = list(size = 30))
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Temporal coherence
+
+::: {.callout-tip}
+## Temporal coherence is a DAG
+
+Edge colours show the [quarterly]{style="color: #1B998B;"} and [four-monthly]{style="color: #C33C8A;"} constraints.
+:::
+
+::: {.fragment .fade-in}
+Cross-sectional and temporal DAGs combine into a single [**cross-temporal**]{.term} DAG.
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+year(1L) / (quarter(1L) * month(4L)) / month(1L)
+:::
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Year", "Q1", "Q2", "Q3", "Q4", "Jan-Apr", "May-Aug", "Sep-Dec", month.abb)),
+  edges = tibble(
+    from = c(rep(1, 7), rep(2:5, each = 3), rep(6:8, each = 4)),
+    to = c(2:8, 9:20, 9:20),
+    grp = c(rep(1, 4), rep(2, 3), rep(1, 12), rep(2, 12)),
+    color = constraint_colours[grp]
+  )
+) |>
+  visnetwork_graph(width = 740, height = 560) |>
+  visNodes(font = list(size = 26))
+```
+:::
+
+
+## {}
+
+### Temporal coherence in software
+
+`aggregate_index()` does the same for time: Melbourne pedestrians, by day, month and year.
+
+```{r}
+#| echo: true
+#| output-location: column
+#| R.options: !expr list(pillar.print_min = 3, pillar.print_max = 3)
+pedestrian |>
+  filter(Sensor == "Southern Cross Station") |>
+  select(-Sensor) |>
+  aggregate_index(
+    list(day(1L), month(1L), year(1L)),
+    Count = sum(Count)
+  )
+```
+
+::: {.fragment .fade-up}
+::: {.callout-tip}
+## Mixed granularities with mixtime
+
+Temporal aggregates are keyed by their `.granule`.
+:::
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Cross-temporal coherence
+
+::: {.callout-note}
+Every series is disaggregated both cross-sectionally and temporally.
+
+Edge colours show [cross-sectional]{style="color: #1B998B;"} and [temporal]{style="color: #C33C8A;"} constraints.
+:::
+
+::: {.callout-paper}
+Described in @kourentzes2019cross and @difonzo2023cross.
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-question}
+## What type of coherence structure is this?
+
+::: {.fragment .fade-in}
+Aggregate over time or origin first, so it's [**grouped**]{.term}.
+:::
+:::
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+Origin × year(1L) / quarter(2L)
+:::
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c(
+    "Visitors\nYear", "Interstate\nYear", "Int'l\nYear",
+    "Visitors\nH1", "Visitors\nH2",
+    "Interstate\nH1", "Interstate\nH2", "Int'l\nH1", "Int'l\nH2"
+  )),
+  edges = tibble(
+    from  = c(1, 1, 4, 4, 5, 5,    1, 1, 2, 2, 3, 3),
+    to    = c(2, 3, 6, 8, 7, 9,    4, 5, 6, 7, 8, 9),
+    grp   = c(1, 1, 1, 1, 1, 1,    2, 2, 2, 2, 2, 2),
+    color = constraint_colours[grp]
+  )
+) |>
+  visnetwork_graph(width = 740, height = 560) |>
+  visNodes(font = list(size = 22))
+```
+:::
+
+
+## {}
+
+### Cross-temporal coherence in software
+
+`aggregate_key()` then `aggregate_index()`: tourism by purpose and state, by quarter, half-year and year.
+
+```{r}
+#| echo: true
+#| R.options: !expr list(pillar.print_min = 3, pillar.print_max = 3)
+tourism |>
+  aggregate_key(Purpose * State, Trips = sum(Trips)) |>
+  aggregate_index(
+    list(quarter(1L), quarter(2L), year(1L)),
+    Trips = sum(Trips)
+  )
+```
+
+::: {.fragment .fade-up}
+::: {.callout-tip}
+45 series × 3 granularities = 135 series in the key.
+:::
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+### Cross-temporal coherence
+
+Cross-temporal graphs grow quickly.
+
+::: {.callout-note}
+## Australian tourism
+
+* 45 series by purpose and state
+* 7 temporal aggregates of each year (year, halves, quarters)
+:::
+
+::: {.fragment .fade-in}
+That's 45 × 7 = 315 coherent forecasts for each year ahead.
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-question}
+## Are all of these series worth forecasting?
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/courtney-smith-pCLKkPHpCz0-unsplash.jpg){.image-right}
+
+
+## {}
+
+### Three kinds of coherence
+
+Reconciliation adjusts related forecasts so they add up correctly (coherent).
+
+Related time series are described in three ways:
+
+::: columns
+
+::: {.column width="33%"}
+::: {.callout-note icon=false}
+## 📚 Hierarchical
+
+One path from top to bottom.
+
+```{dot}
+//| fig-height: 3
+//| fig-width: 4
+digraph G {
+
+  rankdir = TD;
+  splines = line;
+  subgraph cluster_1 {
+    style = dashed;
+    color = grey60;
+    AX;
+    AY;
+    BX;
+    BY;
+    label = Bottom;
+  }
+
+  subgraph cluster_0 {
+    style = dashed;
+    color = grey60;
+    Total -> A;
+    Total -> B;
+    A -> AX;
+    A -> AY;
+    B -> BX;
+    B -> BY;
+    label = Upper;
+  }
+}
+```
+:::
+:::
+
+::: {.column width="33%"}
+::: {.callout-note icon=false}
+## 📚 Grouped
+
+Many paths from top to bottom.
+
+```{dot}
+//| fig-height: 3
+//| fig-width: 4
+digraph G {
+  rankdir = TD;
+  splines = line;
+  
+  subgraph cluster_0 {
+    style = dashed;
+    color = grey60;
+    BY;
+    BX;
+    AY;
+    AX;
+    label = Bottom;
+  }
+  subgraph cluster_1 {
+    style = dashed;
+    color = grey60;
+    Total;
+    label = Top;
+  }
+  subgraph cluster_2 {
+    style = dashed;
+    color = grey60;
+    A;
+    B;
+    label = "Path AB";
+  }
+  subgraph cluster_3 {
+    style = dashed;
+    color = grey60;
+    X;
+    Y;
+    label = "Path XY";
+  }
+  
+  Total -> X [style=dashed];
+  Total -> Y [style=dashed];
+  X -> AX [style=dashed];
+  X -> BX [style=dashed];
+  Y -> AY [style=dashed];
+  Y -> BY [style=dashed];
+  Total -> A;
+  Total -> B;
+  A -> AX;
+  A -> AY;
+  B -> BX;
+  B -> BY;
+}
+```
+
+:::
+:::
+::: {.column width="33%"}
+::: {.callout-tip icon=false}
+## 💡 Graph
+
+Many paths from (many) top to (many) bottom series.
+
+```{dot}
+//| fig-height: 3
+//| fig-width: 4
+digraph G {
+
+  rankdir = TD;
+  splines = line;
+  subgraph cluster_1 {
+    style = dashed;
+    color = grey60;
+    X2;
+    X1;
+    Y;
+    label = "Unconstrained XY";
+  }
+  subgraph cluster_2 {
+    style = dashed;
+    color = grey60;
+    B2;
+    B1;
+    A3;
+    A2;
+    A1;
+    label = "Unconstrained AB";
+  }
+
+  subgraph cluster_0 {
+    style = dashed;
+    color = grey60;
+    Total;
+    X;
+    A;
+    B;
+    
+    Total -> A;
+    Total -> B;
+    A -> A1;
+    A -> A2;
+    A -> A3;
+    B -> B1;
+    B -> B2;
+    Total -> X [style=dashed];
+    Total -> Y [style=dashed];
+    X -> X1 [style=dashed];
+    X -> X2 [style=dashed];
+    label = Constrained;
+  }
+  
+}
+```
+:::
+:::
+
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+### Graph coherence
+
+A [**DAG**]{.term} does **not** require a common top or bottom series.
+
+::: {.fragment .fade-in}
+::: {.callout-question}
+## Is the full generality of DAGs useful?
+
+::: {.fragment .fade-in}
+Yes! Graphs describe structures that hierarchical and grouped coherence cannot:
+
+* unbalanced graphs (different bottom series)
+* disjoint graphs (different top series)
+:::
+:::
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-paper}
+Equivalent to linearly constrained time series [@girolimetto2023point], but far easier to read and manipulate.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/eilis-garvey-MskbR8VLNrA-unsplash.jpg){.image-right}
+
+
+## {auto-animate=true}
+
+::: columns
+::: {.column width="40%"}
+:::
+::: {.column width="60%"}
+### Unbalanced graphs
+
+What if the bottom series differ?
+
+This often occurs with:
+
+1. series observed at **different temporal granularities**
+2. **different approaches** to calculating the top series
+
+:::
+:::
+
+![](backgrounds/peter-law-2fU_lyraUOA-unsplash.jpg){.image-left}
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Unbalanced graphs
+
+1. Series observed at **different temporal granularities**
+
+::: {.callout-note}
+## Example
+`Sales` is reported quarterly, but `Profit` and `Costs` twice yearly.
+:::
+
+::: {.fragment .fade-in}
+Higher frequency `Sales` data informs the less frequent `Profit` and `Costs`.
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+Profit = Sales + -Costs
+:::
+
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = c("Profit (Y)", "Sales (Y)", "-Costs (Y)", "Profit (S1)", "Sales (S1)", "-Costs (S1)", "Profit (S2)", "Sales (S2)", "-Costs (S2)", "Sales (Q1)","Sales (Q2)","Sales (Q3)","Sales (Q4)")),
+  edges = tibble(
+    from  = c(1, 1, 4, 4, 7, 7,    1, 1, 2, 2, 3, 3,   5, 5, 8, 8),
+    to    = c(2, 3, 5, 6, 8, 9,    4, 7, 5, 8, 6, 9,   10, 11, 12, 13),
+    grp   = c(1, 1, 1, 1, 1, 1,    2, 2, 2, 2, 2, 2,   3,  3,  3,  3),
+    color = constraint_colours[grp]
+  )
+) |>
+  visnetwork_graph(width = 740, height = 560) |>
+  visNodes(font = list(size = 26))
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="40%"}
+:::
+::: {.column width="60%"}
+
+### Unbalanced graphs
+
+2. **Different approaches** to calculating the top series
+
+::: {.callout-note}
+## Example
+
+Australian GDP is calculated with 3 approaches:
+
+* Income approach (I)
+* Expenditure approach (E)
+* Production approach (P)
+
+For simplicity consider a small part of these graphs.
+:::
+
+::: {.callout-paper}
+This example is used in @Athanasopoulos2020.
+:::
+
+:::
+:::
+
+![](backgrounds/peter-law-2fU_lyraUOA-unsplash.jpg){.image-left}
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Unbalanced graphs
+
+2. **Different approaches** to calculating the top series
+
+::: {.callout-note}
+## Example
+
+Two approaches to calculating GDP:
+
+* Income approach (I)
+* Expenditure approach (E)
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+GDP = I and GDP = E
+:::
+
+```{r}
+aus_gdp_struct <- tribble(
+  ~ code, ~ parent,
+  "GDP", NA,
+  c("Statistical\nDiscrepancy (I)", "Income", "Taxes"), "GDP"
+) |>
+  tidyr::unchop(code)
+tidygraph::tbl_graph(
+  nodes = aus_gdp_struct |>
+    transmute(label = code),
+  edges = aus_gdp_struct |>
+    mutate(across(everything(), ~ match(., code))) |>
+    filter(!is.na(parent)) |>
+    rename(from = parent, to = code)
+) |>
+  visnetwork_hierarchy(width = 740, height = 290)
+```
+
+```{r}
+aus_gdp_struct <- tribble(
+  ~ code, ~ parent,
+  "GDP", NA,
+  c("Statistical\nDiscrepancy (E)", "-Imports", "Exports", "Expenses"), "GDP"
+) |>
+  tidyr::unchop(code)
+tidygraph::tbl_graph(
+  nodes = aus_gdp_struct |>
+    transmute(label = code),
+  edges = aus_gdp_struct |>
+    mutate(across(everything(), ~ match(., code))) |>
+    filter(!is.na(parent)) |>
+    rename(from = parent, to = code)
+) |>
+  visnetwork_hierarchy(width = 740, height = 290)
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Unbalanced graphs
+
+2. **Different approaches** to calculating the top series
+
+::: {.callout-note}
+## Combined approach
+
+Two constraints on GDP, from the [income]{style="color: #1B998B;"} and [expenditure]{style="color: #C33C8A;"} approaches.
+:::
+
+::: {.fragment .fade-in}
+No common bottom series means no $\mathbf{S}$ matrix.
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+GDP = I = E
+:::
+
+```{r}
+aus_gdp_struct <- tribble(
+  ~ code, ~ parent,
+  "GDP", NA,
+  c("Statistical\nDiscrepancy (I)", "Income", "Taxes", "Statistical\nDiscrepancy (E)", "-Imports", "Exports", "Expenses"), "GDP"
+) |>
+  tidyr::unchop(code)
+tidygraph::tbl_graph(
+  nodes = aus_gdp_struct |>
+    transmute(label = code),
+  edges = aus_gdp_struct |>
+    mutate(across(everything(), ~ match(., code))) |>
+    filter(!is.na(parent)) |>
+    rename(from = parent, to = code) |>
+    mutate(color = constraint_colours[c(rep(1, 3), rep(2, 4))])
+) |>
+  visnetwork_graph(width = 740, height = 420) |>
+  visNodes(font = list(size = 20))
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="43%"}
+### Disjoint graphs
+
+What if there are **multiple top series**?
+
+::: {.fragment .fade-in fragment-index=1}
+This occurs with:
+
+1. cross-validation
+2. partial coherency (e.g. no worldwide total)
+:::
+
+::: {.fragment .fade-in fragment-index=2}
+::: {.callout-note}
+## Cross-validation
+
+Folds can't be aggregated, so each disjoint graph is reconciled separately.
+:::
+:::
+
+:::
+:::
+
+::: {.figure-right}
+::: {.figure-band}
+0 + Fold / Origin
+:::
+
+::: {.fragment .fade-in fragment-index=2}
+```{r}
+tidygraph::tbl_graph(
+  nodes = tibble(label = paste0(c("Visitors", "Interstate", "Int'l"), "\n(fold ", rep(1:3, each = 3), ")")),
+  edges = tibble(from = c(1, 1, 4, 4, 7, 7), to = c(2, 3, 5, 6, 8, 9))
+) |>
+  visnetwork_graph(width = 740, height = 400) |>
+  visNodes(font = list(size = 26))
+```
+:::
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+### Reconciliation on graphs
+
+Without $\mathbf{S}$, describe the constraints directly.
+
+::: {.callout-note}
+## Each disaggregation is a constraint
+
+Every parent and set of children gives a row of $\mathbf{C}$,
+
+$$
+y_{\text{parent},t} - \sum_{j \in \text{children}} y_{j,t} = 0
+\quad\Rightarrow\quad
+\mathbf{C}\mathbf{y}_t = \mathbf{0}.
+$$
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-tip}
+## Reconcile by projection
+
+$$
+\tilde{\mathbf{y}}_{T+h|T} = \left(\mathbf{I} - \mathbf{W}_h\mathbf{C}'(\mathbf{C}\mathbf{W}_h\mathbf{C}')^{+}\mathbf{C}\right)\hat{\mathbf{y}}_{T+h|T}
+$$
+
+No top or bottom series needed, and equivalent to MinT for hierarchical or grouped graphs.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/eilis-garvey-MskbR8VLNrA-unsplash.jpg){.image-right}
+
+
+## {}
+
+```{r}
+#| include: false
+tourism_regions <- tourism |>
+  as_tibble() |>
+  distinct(State, Region)
+# One node per series, with an edge wherever a child fixes one more key
+series_graph <- function(data, spec) {
+  agg <- aggregate_key(data, !!enexpr(spec))
+  keys <- as_tibble(agg) |>
+    distinct(across(all_of(key_vars(agg)))) |>
+    mutate(across(everything(), \(x) if_else(is_aggregated(x), "", as.character(x))))
+  m <- as.matrix(keys)
+  # Total first, so it can root the tree layouts
+  m <- m[order(rowSums(m != "")), , drop = FALSE]
+  differ <- Reduce(`+`, map(seq_len(ncol(m)), \(j) outer(m[, j], m[, j], `!=`)))
+  depth <- rowSums(m != "")
+  edges <- which(differ == 1 & outer(depth, depth, \(p, c) c == p + 1), arr.ind = TRUE)
+  # Label each series by its most specific key
+  label <- apply(m, 1, \(r) if (all(r == "")) "Australia" else last(r[r != ""]))
+  visNetwork(
+    tibble(id = seq_len(nrow(m)), label = label, color = level_colours[depth + 1]),
+    tibble(from = edges[, 1], to = edges[, 2]),
+    width = 740, height = 600
+  ) |>
+    visOptions(highlightNearest = list(enabled = TRUE, degree = list(from = 50000, to = 0), hover = FALSE)) |>
+    visNodes(size = 10, font = c(graph_font, size = 14)) |>
+    visEdges(arrows = "to")
+}
+```
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Exploring data with graphs
+
+Graphs show the structure of the data.
+
+::: {.callout-note}
+## One node per series
+
+Each edge disaggregates a series.
+
+::: {.fragment fragment-index=1}
+Nesting regions within states deepens the tree.
+:::
+:::
+
+::: {.fragment .fade-up fragment-index=2}
+::: {.callout-caution}
+## Too many series
+
+Crossing with purpose gives `r scales::comma((n_distinct(tourism$Purpose) + 1) * (1 + n_distinct(tourism_regions$State) + nrow(tourism_regions)))` series.
+
+The structure is lost in the tangle.
+:::
+:::
+
+:::
+:::
+
+::: {.figure-left .fragment .fade-out fragment-index=1}
+::: {.figure-band}
+State
+:::
+
+```{r}
+series_graph(tourism, State) |>
+  visIgraphLayout(layout = "layout_as_tree", circular = TRUE, root = 1)
+```
+:::
+
+::: {.figure-left .fragment .fade-in-then-out fragment-index=1}
+::: {.figure-band}
+State / Region
+:::
+
+```{r}
+series_graph(tourism, State / Region) |>
+  visIgraphLayout(layout = "layout_as_tree", circular = TRUE, root = 1)
+```
+:::
+
+::: {.figure-left .fragment .fade-in fragment-index=2}
+::: {.figure-band}
+Purpose * (State / Region)
+:::
+
+```{r}
+series_graph(tourism, Purpose * (State / Region)) |>
+  visIgraphLayout(layout = "layout_with_kk", randomSeed = 1) |>
+  visNodes(size = 14, font = list(size = 0)) |>
+  visEdges(color = list(color = deck_colours[["grey"]], opacity = 0.4))
+```
+:::
+
+
+## {}
+
+```{r}
+#| include: false
+# Series per dimension-graph node: each node is a combination of keys
+tourism_dims <- tibble(
+  id = 1:6,
+  dims = c("Total", "Purpose", "State", "Purpose × State", "State / Region", "Purpose ×\nState / Region"),
+  n = c(1, n_distinct(tourism$Purpose), n_distinct(tourism$State),
+        n_distinct(tourism$Purpose) * n_distinct(tourism$State), nrow(tourism_regions),
+        n_distinct(tourism$Purpose) * nrow(tourism_regions)),
+  # Hasse diagram: Purpose steps go down-left, State / Region steps down-right
+  purpose = c(0, 1, 0, 1, 0, 1),
+  state = c(0, 0, 1, 1, 2, 2),
+  x = (state - purpose) * 190,
+  y = (state + purpose) * 150
+)
+# Each edge adds one key: a 2-chain (Purpose) crossed with a 3-chain (State / Region)
+visnetwork_dims <- function(nodes) {
+  visNetwork(
+    nodes, tibble(from = c(1, 1, 2, 3, 3, 4, 5), to = c(2, 3, 4, 4, 5, 6, 6)),
+    width = 740, height = 560
+  ) |>
+    visPhysics(enabled = FALSE) |>
+    visEdges(width = 3, smooth = FALSE, arrows = "to", color = deck_colours[["grey"]]) |>
+    visNodes(font = c(graph_font, size = 24)) |>
+    visInteraction(dragView = FALSE, zoomView = FALSE)
+}
+```
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### The dimension graph
+
+::: {.callout-note}
+## A graph of dimensions
+
+Nodes are combinations of keys, not series.
+
+Each edge disaggregates by one more key.
+:::
+
+::: {.fragment .fade-in}
+Tourism has `r nrow(tourism_dims)` nodes, but `r scales::comma(sum(tourism_dims$n))` series.
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+Purpose * (State / Region)
+:::
+
+```{r}
+tourism_dims |>
+  transmute(id, x, y, label = dims) |>
+  visnetwork_dims() |>
+  visNodes(
+    shape = "box", margin = 12, borderWidth = 2,
+    color = list(background = "white", border = deck_colours[["ink"]])
+  )
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### The dimension graph
+
+::: {.callout-tip}
+## Visualising features
+
+Node fill shows the number of series.
+:::
+
+::: {.fragment .fade-in}
+`r scales::comma(tourism_dims$n[6])` of the `r scales::comma(sum(tourism_dims$n))` series sit in the deepest node.
+:::
+
+::: {.fragment .fade-in}
+Any summary of a node's series can be shown this way, e.g. zeros, noise or forecast accuracy.
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+Purpose * (State / Region)
+:::
+
+```{r}
+# Fill darkens with the number of series, on a log scale
+series_fill <- scales::col_numeric(c(deck_colours[["panel"]], level_colours[[2]]), domain = NULL)
+tourism_dims |>
+  transmute(
+    id, x, y, label = paste0(dims, "\n", scales::comma(n), " series"),
+    color.background = series_fill(log(n)), color.border = deck_colours[["ink"]],
+    font.color = if_else(log(n) > log(max(n)) / 2, "white", deck_colours[["ink"]])
+  ) |>
+  visnetwork_dims() |>
+  visNodes(shape = "box", margin = 12, borderWidth = 2)
+```
+:::
+
+
+## {}
+
+```{r}
+tourism |>
+  # Trips are recorded in thousands
+  aggregate_key(Purpose * (State / Region), Trips = sum(Trips) * 1e3) |>
+  graph_explore(
+    Trips,
+    Purpose * (State / Region),
+    labels = state_abbreviations,
+    script = list(
+      State ~ Total,
+      Region ~ State == "Victoria",
+      Purpose ~ Total,
+      State ~ Purpose == "Holiday",
+      Purpose ~ State == "Victoria"
+    )
+  )
+```
+
+
+## {.fragment-remove}
+
+::: columns
+::: {.column width="60%"}
+### Recap
+
+::: {.callout-note}
+
+## Coherence and graph theory
+
+* [**Hierarchical**]{.term} coherence is a [**polytree**]{.term}.
+* [**Grouped**]{.term} coherence is a *restricted* [**DAG**]{.term}.
+* [**Graph**]{.term} coherence is an *unrestricted* [**DAG**]{.term}.
+
+:::
+
+::: {.fragment .fade-out fragment-index=1}
+![](resources/set.svg){fig-align="center"}
+:::
+
+::: {.fragment .fade-in fragment-index=1}
+::: {.callout-tip}
+## Graphs bring
+
+* efficient graph algorithms
+* visualisation of structured time series
+* a familiar grammar for coherent data
+:::
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-question}
+## What about much bigger graphs?
+
+Clicking through `r scales::comma(sum(tourism_dims$n))` tourism series is easy. Real collections have far more.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/meric-dagli-7NBO76G5JsE-unsplash.jpg){.image-right}
+
+
+<!-- ====================================================================== -->
+<!-- Part 3: Pruning graphs                                                 -->
+<!-- ====================================================================== -->
+
+```{r}
+#| label: dimensionality
+#| include: false
+# Illustrative supply chain dimensionality, from the tables in mitchelloharawild/paper-graph-pruning
+source("R/dimensionality.R")
+supply_chain_hierarchy <- tribble(
+  ~ Dimension, ~ `New series`,
+  "Global", 1,
+  "Continent", 7,
+  "Countries", 200,
+  "States/Provinces", 4000,
+  "Counties/Districts/Councils", 40000,
+  "Suburbs/Towns/Neighbourhoods", 200000
+) |>
+  mutate(`Total series` = cumsum(`New series`))
+supply_chain <- tribble(
+  ~ Dimension, ~ Levels, ~ l,
+  "Total", "", 0,
+  "Warehouse", "Apex, Titan, ...", 83,
+  "Packaging", "Letter, Pouch, Box, ...", 5,
+  "Weight", "Light, Medium, Heavy", 3,
+  "Size", "Small, Medium, Large", 3,
+  "Transport", "Air, Land, Sea", 3,
+  "Dangerous goods", "Explosive, Radioactive, ...", 9,
+  "Class", "Regular, Expedited, ...", 5,
+  "Payment type", "Credit, Cheque, Transfer, ...", 4,
+  "VMI type", "Basic, Collaborative, Advanced, ...", 4
+) |>
+  mutate(
+    `Total series` = vapply(seq_len(n()), \(x) total_grouped_series(l[seq_len(x)]), double(1L)),
+    `New series` = c(1, diff(`Total series`))
+  )
+
+# A table whose rows are revealed one at a time, for building up dimensionality.
+# `reveal` picks the rows shown as fragments, `row_class` styles rows (e.g. "total"),
+# `right` aligns text columns like numbers, and an NA cell is merged into the cell before it
+fragment_table <- function(data, highlight = character(), reveal = seq_len(nrow(data))[-1],
+                           row_class = character(nrow(data)), right = character()) {
+  num <- vapply(data, is.numeric, logical(1L)) | names(data) %in% right
+  hl <- names(data) %in% highlight
+  row <- function(values, tag, ...) {
+    na <- vapply(values, \(v) is.atomic(v) && length(v) == 1L && is.na(v), logical(1L))
+    span <- tabulate(cumsum(!na))
+    cells <- Map(\(v, n, h, s) tag(
+      if (is.numeric(v)) scales::comma(v) else v,
+      class = paste(c(if (n) "num", if (h) "highlight"), collapse = " "),
+      colspan = if (s > 1) s
+    ), values[!na], num[!na], hl[!na], span)
+    htmltools::tags$tr(..., unname(cells))
+  }
+  htmltools::tags$table(
+    class = "fragment-table",
+    htmltools::tags$thead(row(as.list(names(data)), htmltools::tags$th)),
+    htmltools::tags$tbody(lapply(seq_len(nrow(data)), \(i) {
+      cls <- paste(c(if (i %in% reveal) "fragment", row_class[[i]]), collapse = " ")
+      row(as.list(data[i, ]), htmltools::tags$td, class = if (nzchar(cls)) cls)
+    }))
+  )
+}
+```
+
+<!-- ---------------------------------------------------------------------- -->
+<!-- Problem: the curse of dimensionality (illustrated, then fpp3)          -->
+<!-- ---------------------------------------------------------------------- -->
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### Breadth vs depth
+
+Each disaggregating dimension adds useful information.
+
+* improves forecast accuracy
+* supports decision-making
+
+::: {.fragment .fade-up}
+Tourism by `Purpose * State` has `r n_keys(tourism_agg)` series.
+
+Adding `Region` gives `r scales::comma((n_distinct(tourism$Purpose) + 1) * (1 + n_distinct(tourism_regions$State) + nrow(tourism_regions)))`.
+:::
+
+::: {.fragment .fade-up}
+::: {.callout-caution}
+## The curse of dimensionality
+
+Grouped structures need every combination of every dimension.
+
+The number of series grows exponentially with each dimension.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/arno-senoner-ynvV5b4zZM0-unsplash.jpg){.image-right}
+
+
+## {}
+
+### Breadth vs depth
+
+Hierarchical: a global supply chain, disaggregated by location.
+
+```{r}
+supply_chain_hierarchy |>
+  relocate(`Total series`, .after = `New series`) |>
+  fragment_table(highlight = "Total series")
+```
+
+::: {.fragment .fade-up}
+Grows exponentially with depth, at a rate set by the branching factor.
+:::
+
+
+## {}
+
+### Breadth vs depth
+
+Grouped: the same supply chain, crossed with every other dimension.
+
+```{r}
+supply_chain |>
+  select(Dimension, Levels, Count = l, `New series`, `Total series`) |>
+  fragment_table(highlight = "Total series")
+```
+
+::: {.fragment .fade-up}
+Every combination of every dimension, so it grows even faster.
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### Forecasting textbook pageviews
+
+Google Analytics data for the *Forecasting: Principles and Practice* textbook.
+
+::: {.callout-note}
+## Data overview
+
+* Daily page views since 1 January 2020
+* Many dimensions: location, device, page, ...
+
+:::
+
+Starting small with
+
+```{.r code-line-numbers="false"}
+deviceCategory * (continent / subContinent / country)
+```
+
+gives `r scales::comma(n_keys(fpp3_complete_agg_ts))` time series.
+
+::: {.fragment .fade-up}
+Too many to click through: let's walk the graph.
+:::
+
+:::
+:::
+
+![](backgrounds/fpp3_front_cover.jpg){.image-right}
+
+## {}
+
+![](resources/fpp3.svg){.sticker-band .nostretch}
+
+```{r}
+fpp3_walk_ts |>
+  graph_walk(
+    activeUsers,
+    deviceCategory * (continent / subContinent / country),
+    splits = list(
+      continent ~ Total,
+      subContinent ~ continent == "Europe",
+      country ~ subContinent == "Western Europe",
+      deviceCategory ~ country == "France"
+    )
+  )
+```
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### Quality vs quantity
+
+Information quality varies with disaggregation depth.
+
+* aggregates have clear, strong patterns
+* disaggregates are intermittent and noisy
+
+::: {.fragment .fade-up}
+Large structures are dominated by *deeply disaggregated* series.
+
+::: {.callout-caution}
+## Model misspecification at scale
+
+Deeply disaggregated series are hard to forecast accurately, and can worsen reconciliation.
+
+MinT's $\mathbf{W}_h$ is estimated from every series' errors.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/arno-senoner-ynvV5b4zZM0-unsplash.jpg){.image-right}
+
+
+<!-- ---------------------------------------------------------------------- -->
+<!-- Method: graph pruning, explained with fpp3 pageviews                   -->
+<!-- ---------------------------------------------------------------------- -->
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### :bulb: Idea: graph pruning
+
+Many time series aren't interesting or useful.
+
+::: {.fragment .fade-in}
+::: {.callout-tip}
+## Simply don't forecast them!
+
+Removing uninformative series gives
+
+* less computation
+* less model misspecification
+* better forecast accuracy
+
+:::
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-note}
+## From grouped to graph
+
+Made possible by **graph reconciliation**.
+
+Removing series breaks grouped coherency, so the relevant constraints must also be removed.
+
+The result is an unbalanced graph, with different bottom series.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/pexels-shvetsa-5231048.jpg){.image-right}
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### :bulb: Idea: graph pruning
+
+::: {.callout-important}
+## Maintaining coherency
+
+Each disaggregation is **all or nothing**.
+
+An unwanted series can't be removed if its siblings are kept.
+:::
+
+::: {.fragment .fade-up}
+Two decisions:
+
+1. The **predicate**: is this series 'forecastable'?
+2. The **pruning rule**: are these disaggregates kept?
+:::
+
+:::
+:::
+
+![](backgrounds/pexels-shvetsa-5231048.jpg){.image-right}
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### The graph pruning procedure
+
+::: {.callout-note}
+## Feature-based graph search
+
+1. Start from the top series.
+2. Disaggregate, and test each child with the **predicate**.
+3. The **pruning rule** keeps all children, or none.
+4. Repeat below kept series, until none remain.
+5. Derive the pruned coherency constraints.
+:::
+
+::: {.fragment .fade-up}
+::: {.callout-tip}
+## Features of 'forecastability'
+
+* scale (average value)
+* intermittency (proportion of zeroes)
+* volatility (coefficient of variation)
+* structure (strength of seasonality)
+* graph features (depth, centrality)
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/pexels-shvetsa-5231048.jpg){.image-right}
+
+## {}
+
+![](resources/fpp3.svg){.sticker-band .nostretch}
+
+```{r}
+fpp3_walk_ts |>
+  graph_walk(
+    activeUsers,
+    deviceCategory * (continent / subContinent / country),
+    splits = list(
+      continent ~ Total,
+      subContinent ~ continent == "Europe",
+      country ~ subContinent == "Western Europe",
+      deviceCategory ~ subContinent == "Western Europe",
+      deviceCategory ~ subContinent == "Northern Europe"
+    ),
+    .predicate = mean(activeUsers) > 10 & mean(activeUsers == 0) < 0.5,
+    .keep = \(x) mean(x) > 0.5
+  )
+```
+
+
+## {}
+
+![](resources/fpp3.svg){.sticker-band .nostretch}
+
+```{r}
+fpp3_complete_agg_ts |>
+  graph_recap(
+    activeUsers,
+    deviceCategory * (continent / subContinent / country),
+    paths = list(
+      ~ continent / subContinent / country,
+      ~ deviceCategory / continent / subContinent / country
+    ),
+    .predicate = mean(activeUsers) > 10 & mean(activeUsers == 0) < 0.5,
+    .keep = \(x) mean(x) > 0.5
+  )
+```
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### More dimensions
+
+::: {.callout-note}
+## The big picture
+
+The raw pageview events have 100s of dimensions.
+
+A slightly larger structure:
+
+```r
+operatingSystem * browser * language *
+  newVsReturning * pageTitle * deviceCategory *
+  (continent / country / city)
+```
+
+has a total of...
+
+:::{.fragment .fade-in}
+::: {.callout-important}
+[**171,076,181,621,760** series!]{style='font-size: 50px'}
+:::
+:::
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-tip}
+## Pruning to depth 3
+
+**208,984** series, keeping every dimension.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/megan-o-hanlon-vwvnZ-jSo98-unsplash.jpg){.image-right}
+
+
+<!-- ---------------------------------------------------------------------- -->
+<!-- Results: graph pruning at scale on Favorita                            -->
+<!-- ---------------------------------------------------------------------- -->
+
+
+## {}
+
+```{r}
+#| include: false
+# Series per dimension-graph node, from the Favorita application of
+# mitchelloharawild/paper-graph-pruning (first forecast origin): every series,
+# the class-state dimension subset, and the cv-040 pruning rule
+favorita_nodes <- read_csv("data/favorita-nodes.csv", show_col_types = FALSE)
+favorita_edges <- read_csv("data/favorita-edges.csv", show_col_types = FALSE)
+# One log scale for every graph, so a colour means the same count in each
+favorita_fill <- scales::col_numeric(
+  c(deck_colours[["panel"]], level_colours[[2]]),
+  domain = log(range(favorita_nodes$complete)), na.color = "white"
+)
+# `subset` draws only the nodes with series, in their place in the full graph
+visnetwork_favorita <- function(n, width = 744, height = 560, size = 14, subset = FALSE) {
+  nodes <- favorita_nodes |>
+    transmute(
+      id = node, x = x * width / 12, y = -y * height / 10,
+      title = paste0(label, "<br>", scales::comma(n), " series"),
+      color.background = favorita_fill(if_else(n > 0, log(n), NA)),
+      # Nodes with nothing kept fade into the panel
+      color.border = if_else(n > 0, deck_colours[["ink"]], deck_colours[["band"]])
+    )
+  edges <- favorita_edges
+  if (subset) {
+    nodes <- nodes[n > 0, ]
+    edges <- filter(edges, from %in% nodes$id, to %in% nodes$id)
+  }
+  visNetwork(nodes, edges, width = width, height = height) |>
+    visPhysics(enabled = FALSE) |>
+    visEdges(width = 1, smooth = FALSE, arrows = list(to = list(scaleFactor = 0.4)),
+             color = list(color = deck_colours[["grey"]], opacity = 0.35)) |>
+    visNodes(shape = "dot", size = size, borderWidth = 1.5, font = list(size = 0)) |>
+    visInteraction(dragView = FALSE, zoomView = FALSE, hover = TRUE)
+}
+favorita_legend <- htmltools::div(
+  style = "display: flex; align-items: center; gap: 12px; justify-content: center; font-size: 20px;",
+  "1",
+  htmltools::div(style = sprintf(
+    "width: 240px; height: 14px; background: linear-gradient(to right, %s, %s);",
+    deck_colours[["panel"]], level_colours[[2]]
+  )),
+  scales::comma(max(favorita_nodes$complete)),
+  "series"
+)
+favorita_n <- c(
+  Complete = sum(favorita_nodes$complete),
+  `Fewer dimensions` = sum(favorita_nodes$dimsub),
+  Pruning = sum(favorita_nodes$pruned)
+)
+# The two strategies are compared throughout, so they keep one colour each
+strategy_colours <- c(
+  "Base forecasts" = result_colours[["Base forecasts"]],
+  "Fewer dimensions" = level_colours[[1]], "Pruning" = level_colours[[2]]
+)
+
+# Compute time per forecast origin (first origin), measured in the paper's
+# pipeline: every series in every node is charged its own measured fitting
+# time, duplicates included; path reconciliation was timed for 200 draws and
+# is scaled to 3,000
+favorita_cost <- read_csv("data/favorita-cost.csv", show_col_types = FALSE) |>
+  mutate(stage = fct_inorder(stage))
+fmt_duration <- function(s) {
+  case_when(
+    s < 1 ~ "<1 s",
+    s < 60 ~ sprintf("%.0f s", s),
+    s < 3600 ~ sprintf("%.0f min", s / 60),
+    TRUE ~ sprintf("%.1f h", s / 3600)
+  )
+}
+cost_total <- favorita_cost |>
+  summarise(seconds = sum(seconds), .by = strategy) |>
+  deframe()
+fmt_days <- function(s) sprintf("~%.0f h ≈ %.0f days", s / 3600, s / 86400)
+
+# Memory of 8-byte numbers for n series: 12 months ahead, 3,000 sample paths,
+# and n x n matrices for reconciling
+fmt_bytes <- scales::label_bytes(units = "auto_si", accuracy = 0.1)
+favorita_memory <- function(n) {
+  c(points = n * 12 * 8, paths = n * 12 * 3000 * 8, diagonal = n^2 * 8, full = 2 * n^2 * 8)
+}
+
+# Scaled accuracy (sample-path sCRPS and RMSSE, lower is better), MinT (WLS)
+favorita_accuracy <- read_csv("data/favorita-accuracy.csv", show_col_types = FALSE)
+acc <- function(comparison, forecasts, strategy = NA, metric = "scrps") {
+  favorita_accuracy |>
+    filter(.data$comparison == !!comparison, .data$forecasts == !!forecasts,
+           is.na(!!strategy) | .data$strategy %in% !!strategy) |>
+    pull(metric)
+}
+```
+
+::: columns
+::: {.column width="60%"}
+
+### Grocery sales at scale
+
+Corporación Favorita: product sales across stores and regions of Ecuador.
+
+::: {.callout-note}
+## Data overview
+
+::: {style='font-family: monospace; font-size: 0.8em;'}
+(perishable/family/class/item_nbr)\*
+
+(((state/city)\*type\*cluster)/store_nbr)
+:::
+
+* `r nrow(favorita_nodes)` aggregation nodes, up to `r n_distinct(favorita_nodes$y) - 1` levels deep
+* `r scales::comma(favorita_n[["Complete"]])` time series
+* ETS base forecasts, 12 months ahead, 3 forecast origins
+
+:::
+
+:::
+:::
+
+![](backgrounds/aleksandar-radovanovic-mXKXJI98aTE-unsplash.jpg){.image-right}
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### The dimension graph
+
+::: {.callout-tip}
+## Series per node
+
+`r nrow(favorita_nodes)` nodes, `r scales::comma(favorita_n[["Complete"]])` series.
+:::
+
+::: {.fragment .fade-in}
+The deepest node alone holds `r scales::comma(max(favorita_nodes$complete))` series.
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+(perishable/family/class/item_nbr) \*<br>(((state/city)\*type\*cluster)/store_nbr)
+:::
+
+```{r}
+visnetwork_favorita(favorita_nodes$complete)
+favorita_legend
+```
+:::
+
+
+## {}
+
+### Forecasting everything: time
+
+All `r scales::comma(favorita_n[["Complete"]])` series, for one forecast origin.
+
+```{r}
+complete_cost <- filter(favorita_cost, strategy == "Complete", seconds > 0)
+tibble(
+  Stage = c(as.character(complete_cost$stage), "Total"),
+  Work = c(
+    paste(scales::comma(favorita_n[["Complete"]]), "models"), "3,000 paths × 12 months",
+    "1.73M constraints", "3,000 draws", "per forecast origin"
+  ),
+  Time = c(fmt_duration(complete_cost$seconds), fmt_days(cost_total[["Complete"]]))
+) |>
+  fragment_table(row_class = c(rep("", nrow(complete_cost)), "total"), right = "Time")
+```
+
+::: {.fragment .fade-up}
+::: {.callout-caution}
+## Only monthly data, one model
+
+Daily data, or choosing between several models, multiplies it.
+:::
+:::
+
+
+## {}
+
+### Forecasting everything: memory
+
+All $n$ = `r scales::comma(favorita_n[["Complete"]])` series, 8 bytes per number.
+
+```{r}
+tibble(
+  `Needed for` = c(
+    "Point forecasts", "Probabilistic forecasts (sample paths)",
+    "Reconciling, diagonal weights", "Reconciling, full weights (shrinkage)"
+  ),
+  `Matrix size` = c("n × 12 months", "n × 12 × 3,000 draws", "n × n projection", "n × n weights + projection"),
+  Memory = fmt_bytes(favorita_memory(favorita_n[["Complete"]]))
+) |>
+  fragment_table(highlight = "Memory", right = "Memory")
+```
+
+::: {.fragment .fade-up}
+So in practice, nobody forecasts all of it.
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Fewer dimensions
+
+The usual approach: keep every series in a few dimensions.
+
+::: {.callout-note}
+## `r sum(favorita_nodes$dimsub > 0)` of `r nrow(favorita_nodes)` nodes, `r scales::comma(favorita_n[["Fewer dimensions"]])` series
+
+For each state $s$, store type $t$, cluster $c$ and perishability $p$:
+
+$$
+\begin{aligned}
+y_{\text{Total}} &= \textstyle\sum_{s} y_{s} \\
+y_{s} &= \textstyle\sum_{t,\, c} y_{s,\, t,\, c} \\
+y_{s,\, t,\, c} &= \textstyle\sum_{p} y_{p,\, s,\, t,\, c}
+\end{aligned}
+$$
+:::
+
+::: {.fragment .fade-up}
+::: {.callout-caution}
+## No items, no stores
+
+No forecasts for any product or any store.
+:::
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+(perishable/family)\*state\*type\*cluster
+:::
+
+```{r}
+visnetwork_favorita(favorita_nodes$dimsub, subset = TRUE, size = 18)
+favorita_legend
+```
+:::
+
+
+## {}
+
+::: columns
+::: {.column width="57%"}
+:::
+::: {.column width="43%"}
+### Pruning
+
+A similar budget, searched across every dimension.
+
+::: {.callout-note}
+## `r sum(favorita_nodes$pruned > 0)` of `r nrow(favorita_nodes)` nodes, `r scales::comma(favorita_n[["Pruning"]])` series
+
+In Los Rios, deli item $i$ (732007) is split by city, item $j$ (732006) isn't:
+
+$$
+\begin{aligned}
+y_{i,\, \text{LR}} &= y_{i,\, \text{Babahoyo}} + y_{i,\, \text{Quevedo}} \\
+y_{j,\, \text{LR}} &\quad \text{(pruned)}
+\end{aligned}
+$$
+:::
+
+::: {.fragment .fade-up}
+::: {.callout-tip}
+## Every dimension kept
+
+Item and store forecasts, where they are forecastable.
+:::
+:::
+
+:::
+:::
+
+::: {.figure-left}
+::: {.figure-band}
+sd(sales) / mean(sales) ≤ 0.4<br>keep a split if >75% of its series pass
+:::
+
+```{r}
+visnetwork_favorita(favorita_nodes$pruned)
+favorita_legend
+```
+:::
+
+
+## {}
+
+### Two ways to spend ~6,000 series
+
+::: columns
+::: {.column width="50%"}
+::: {style="background: #E5E5E5; padding: 12px 16px;"}
+**Fewer dimensions**<br>`r sum(favorita_nodes$dimsub > 0)` of `r nrow(favorita_nodes)` nodes, `r scales::comma(favorita_n[["Fewer dimensions"]])` series
+
+```{r}
+visnetwork_favorita(favorita_nodes$dimsub, width = 520, height = 380, size = 11)
+```
+:::
+:::
+::: {.column width="50%"}
+::: {style="background: #E5E5E5; padding: 12px 16px;"}
+**Pruning**<br>`r sum(favorita_nodes$pruned > 0)` of `r nrow(favorita_nodes)` nodes, `r scales::comma(favorita_n[["Pruning"]])` series
+
+```{r}
+visnetwork_favorita(favorita_nodes$pruned, width = 520, height = 380, size = 11)
+```
+:::
+:::
+:::
+
+```{r}
+favorita_legend
+```
+
+::: {.fragment .fade-up}
+Grouped constraints drop dimensions; graph constraints drop series.
+:::
+
+
+## {}
+
+### Cost of each strategy: time
+
+One forecast origin.
+
+```{r}
+strategy_cost <- favorita_cost |>
+  filter(strategy != "Complete") |>
+  mutate(seconds = fmt_duration(seconds)) |>
+  pivot_wider(names_from = strategy, values_from = seconds) |>
+  rename(Stage = stage) |>
+  mutate(Stage = as.character(Stage))
+bind_rows(
+  strategy_cost,
+  tibble(Stage = "Total", `Fewer dimensions` = fmt_duration(cost_total[["Fewer dimensions"]]),
+         Pruning = fmt_duration(cost_total[["Pruning"]])),
+  tibble(Stage = "Complete, for comparison", `Fewer dimensions` = fmt_days(cost_total[["Complete"]]), Pruning = NA)
+) |>
+  rename_with(\(x) paste0(x, " (", scales::comma(favorita_n[x]), ")"), c(`Fewer dimensions`, Pruning)) |>
+  (\(d) fragment_table(d, reveal = nrow(d), row_class = c(rep("", nrow(d) - 2), "total", "comparison"), right = names(d)[-1]))()
+```
+
+::: {.callout-tip}
+## Both are feasible
+
+More than `r floor(min(cost_total[["Complete"]] / cost_total[c("Fewer dimensions", "Pruning")]) / 100) * 100`$\times$ cheaper than forecasting everything.
+:::
+
+
+## {}
+
+### Cost of each strategy: memory
+
+8 bytes per number.
+
+```{r}
+memory <- lapply(favorita_n, \(n) {
+  m <- favorita_memory(n)
+  c(m, total = sum(m[c("points", "paths", "full")]))
+})
+tibble(
+  `Needed for` = c(
+    "Point forecasts", "Probabilistic forecasts (sample paths)", "Reconciling, diagonal weights",
+    "Reconciling, full weights (shrinkage)", "Total (with full weights)", "Complete, for comparison"
+  ),
+  `Fewer dimensions` = fmt_bytes(c(memory[["Fewer dimensions"]], memory[["Complete"]][["total"]])),
+  Pruning = c(fmt_bytes(memory[["Pruning"]]), NA)
+) |>
+  rename_with(\(x) paste0(x, " (", scales::comma(favorita_n[x]), ")"), c(`Fewer dimensions`, Pruning)) |>
+  (\(d) fragment_table(d, reveal = nrow(d), row_class = c(rep("", nrow(d) - 2), "total", "comparison"), right = names(d)[-1]))()
+```
+
+::: {.callout-tip}
+## Gigabytes, not terabytes
+
+Full shrinkage weights become feasible again.
+:::
+
+
+## {}
+
+### Which forecasts are more accurate?
+
+Each strategy scored on its own series, lower is better.
+
+```{r}
+#| fig-width: 12
+#| fig-height: 4.6
+#| out-width: 100%
+favorita_accuracy |>
+  filter(comparison == "own") |>
+  ggplot(aes(x = strategy, y = scrps, fill = forecasts)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_text(aes(label = sprintf("%.3f", scrps)), position = position_dodge(width = 0.8),
+            vjust = -0.4, size = 7) +
+  scale_fill_manual(values = result_colours) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
+  labs(x = NULL, y = "Scaled CRPS", fill = NULL) +
+  theme(panel.grid.major.x = element_blank(), axis.text.x = element_text(size = 22))
+```
+
+::: {.fragment .fade-up}
+::: {.callout-tip}
+## Pruned forecasts are slightly more accurate
+
+`r scales::percent(1 - acc("own", "Base forecasts", "Pruning") / acc("own", "Base forecasts", "Fewer dimensions"), accuracy = 0.1)` lower sCRPS before reconciling, `r scales::percent(1 - acc("own", "MinT (WLS)", "Pruning") / acc("own", "MinT (WLS)", "Fewer dimensions"), accuracy = 0.1)` after.
+:::
+:::
+
+
+## {}
+
+```{r}
+#| include: false
+n_shared <- favorita_accuracy |> filter(comparison == "shared") |> pull(n) |> first()
+```
+
+::: columns
+::: {.column width="43%"}
+### Not a fair comparison
+
+* Different series: the gap is there *before* reconciling
+* Pruning keeps forecastable series by design
+* Only ~`r round(n_shared / 3, -1)` series in common per origin
+
+::: {.fragment .fade-up}
+::: {.callout-tip}
+## But pruned forecasts are more useful
+
+Item and store forecasts, which is where ordering decisions happen.
+:::
+:::
+
+:::
+:::
+
+::: {.figure-right}
+```{r}
+#| fig-width: 7
+#| fig-height: 4.5
+#| dev.args: !expr list(bg = "transparent")
+favorita_accuracy |>
+  filter(comparison == "own", forecasts == "Base forecasts") |>
+  ggplot(aes(x = scrps, y = fct_rev(strategy), fill = strategy)) +
+  geom_col(width = 0.6) +
+  geom_text(aes(label = sprintf("%.3f", scrps)), hjust = -0.2, size = 7) +
+  scale_fill_manual(values = strategy_colours, guide = "none") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(x = "Base forecast sCRPS, before reconciling", y = NULL) +
+  theme(panel.grid.major.y = element_blank(), plot.background = element_rect(fill = NA, colour = NA))
+```
+:::
+
+
+## {}
+
+### Like for like: shared series
+
+`r n_shared` series in both sets over 3 origins, all inside fewer dimensions' `r sum(favorita_nodes$dimsub > 0)` nodes.
+
+```{r}
+#| fig-width: 12
+#| fig-height: 4
+#| out-width: 100%
+favorita_accuracy |>
+  filter(comparison == "shared") |>
+  pivot_longer(c(rmsse, scrps), names_to = "metric") |>
+  mutate(
+    metric = recode(metric, rmsse = "RMSSE", scrps = "sCRPS"),
+    forecasts = fct_inorder(forecasts)
+  ) |>
+  ggplot(aes(x = forecasts, y = value, fill = forecasts)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = sprintf("%.3f", value)), vjust = -0.4, size = 7) +
+  facet_wrap(vars(metric), scales = "free_y") +
+  scale_fill_manual(values = strategy_colours, guide = "none") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(x = NULL, y = NULL) +
+  theme(panel.grid.major.x = element_blank(), strip.text = element_text(size = 22))
+```
+
+::: {.fragment .fade-up}
+::: {.callout-note}
+## Fewer dimensions' home ground
+
+It reconciles the shared aggregates better. Pruning's gains come from the series only it keeps.
+:::
+:::
+
+
+## {}
+
+```{r}
+#| include: false
+# Skill: 1 - mean(strategy) / mean(reference), on each strategy's own series at
+# the first origin, the only one with complete-graph sample paths
+favorita_skill <- favorita_accuracy |>
+  filter(comparison == "own, first origin") |>
+  select(strategy, forecasts, scrps) |>
+  pivot_wider(names_from = forecasts, values_from = scrps) |>
+  transmute(
+    strategy,
+    `vs base forecasts` = 1 - `MinT (WLS)` / `Base forecasts`,
+    `vs reconciling everything` = 1 - `MinT (WLS)` / `Complete graph`
+  ) |>
+  pivot_longer(-strategy, names_to = "reference", values_to = "skill")
+```
+
+### A fairer comparison: skill
+
+Each strategy on its own series, against forecasts that every series has.
+
+```{r}
+#| fig-width: 12
+#| fig-height: 4.4
+#| out-width: 100%
+favorita_skill |>
+  ggplot(aes(x = reference, y = skill, fill = strategy)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_text(aes(label = scales::percent(skill, accuracy = 0.1)), position = position_dodge(width = 0.8),
+            vjust = -0.4, size = 7) +
+  scale_fill_manual(values = strategy_colours) +
+  scale_y_continuous(labels = scales::percent, expand = expansion(mult = c(0, 0.15))) +
+  labs(x = NULL, y = "sCRPS skill", fill = NULL) +
+  theme(panel.grid.major.x = element_blank(), axis.text.x = element_text(size = 22))
+```
+
+::: {.fragment .fade-up}
+::: {.callout-tip}
+## Both beat reconciling everything
+
+By about `r scales::percent(mean(filter(favorita_skill, reference == "vs reconciling everything")$skill))`, and reconciling everything is worse than not reconciling at all. First forecast origin only.
+:::
+:::
+
+
+<!-- ---------------------------------------------------------------------- -->
+<!-- Opportunity: more dimensions                                           -->
+<!-- ---------------------------------------------------------------------- -->
+
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### More dimensions
+
+Graph pruning changes what's possible in reconciliation.
+
+::: {.callout-important}
+## Grouped constraints
+
+Require a **common bottom series**, so all disaggregates are forecast.
+
+To keep the data small, **useful dimensions are dropped**.
+:::
+
+::: {.fragment .fade-in}
+::: {.callout-tip}
+## Graph constraints
+
+Any structure is coherent.
+
+To keep the data small, **useless series are dropped**.
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/megan-o-hanlon-vwvnZ-jSo98-unsplash.jpg){.image-right}
+
+
+<!-- ====================================================================== -->
+<!-- Part 4: Future work                                                    -->
+<!-- ====================================================================== -->
+
+## {}
+
+::: columns
+::: {.column width="60%"}
+
+### Final comments
+
+::: {.callout-tip}
+## Key ideas
+
+1. Keys and mables scale forecasting to many series
+2. Graphs describe, reconcile and explore any structure
+3. **Prune uninformative series**, keep useful dimensions
+:::
+
+::: {.fragment .fade-up}
+::: {.callout-paper}
+## Future work
+
+* Better measures of 'forecastability'
+* Lumping uninformative series into 'other'
+* A graph vocabulary for selecting series
+* Temporal and cross-temporal graphs
+* Finishing the software
+:::
+:::
+
+:::
+:::
+
+![](backgrounds/meric-dagli-7NBO76G5JsE-unsplash.jpg){.image-right}
+
+
+## Thanks for your time!
+
+::: columns
+::: {.column width="60%"}
+
+::: {.callout-link}
+
+## Useful links
+
+![](resources/forum.svg){.icon} [social.mitchelloharawild.com](https://social.mitchelloharawild.com/)
+
+![](resources/projector-screen-outline.svg){.icon} [slides.mitchelloharawild.com/UoA2026](https://slides.mitchelloharawild.com/UoA2026)
+
+![](resources/github.svg){.icon} [mitchelloharawild/talk-graph-temporal-uoa2026](https://github.com/mitchelloharawild/talk-graph-temporal-uoa2026)
+
+:::
+
+:::
+:::
+
+![](backgrounds/meric-dagli-7NBO76G5JsE-unsplash.jpg){.image-right}
+
+
+## References

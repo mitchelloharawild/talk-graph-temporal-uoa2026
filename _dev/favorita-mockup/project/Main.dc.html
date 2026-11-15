@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F1 Grocery sales at scale</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;family=Source+Code+Pro:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#084887}a:hover{color:#06335f}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #FFFFFF; color: #1A1A1A; font-family: 'Source Sans 3', sans-serif; display: flex">
+  <div style="width: 768px; box-sizing: border-box; padding: 56px 48px 48px 64px; display: flex; flex-direction: column; gap: 22px">
+    <h3 style="margin: 0; font-size: 44px; font-weight: 600; line-height: 1.1">Grocery sales at scale</h3>
+    <p style="margin: 0; font-size: 26px; line-height: 1.35">Corporación Favorita: product sales across stores and regions of Ecuador.</p>
+    <div style="border-left: 5px solid #084887; background: #F1F5FA; border-radius: 4px; padding: 16px 22px; display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 22px; font-weight: 700; color: #084887">Data overview</div>
+      <div style="font-family: 'Source Code Pro', monospace; font-size: 20px; line-height: 1.5">(perishable/family/class/item_nbr)*<br>(((state/city)*type*cluster)/store_nbr)</div>
+      <ul style="margin: 0; padding-left: 26px; font-size: 24px; line-height: 1.45">
+        <li>65 aggregation nodes, up to 9 levels deep</li>
+        <li><strong>1,277,667</strong> time series</li>
+        <li>ETS base forecasts, 12 months ahead, 3 forecast origins</li>
+      </ul>
+    </div>
+  </div>
+  <div style="flex-grow: 1; background: repeating-linear-gradient(135deg, #D6D6D6 0 14px, #CFCFCF 14px 28px); display: flex; align-items: flex-end; justify-content: flex-start; padding: 24px; box-sizing: border-box">
+    <div style="background: #FFFFFF; color: #5E5E5E; font-size: 16px; padding: 6px 10px; border-radius: 3px">Existing photo (.image-right): aleksandar-radovanovic, unsplash</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

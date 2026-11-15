@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F11 A fairer comparison</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;family=Source+Code+Pro:wght@400;600&amp;family=STIX+Two+Text:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #FFFFFF; color: #1A1A1A; font-family: 'Source Sans 3', sans-serif; box-sizing: border-box; padding: 40px 64px 32px; display: flex; flex-direction: column; gap: 16px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h3 style="margin: 0; font-size: 44px; font-weight: 600; line-height: 1.1">A fairer comparison: skill</h3>
+    <p style="margin: 0; font-size: 23px; color: #5E5E5E">Each strategy on its own series, against forecasts that every series has</p>
+  </div>
+  <div style="display: flex; gap: 40px; flex-grow: 1">
+    <div role="img" aria-label="sCRPS skill: against base forecasts, fewer dimensions 0.5% and pruning 1.6%; against complete-graph reconciliation, 5.1% and 6.2%" style="position: relative; width: 680px; height: 500px; flex-shrink: 0">
+      <div style="position: absolute; left: 64px; top: 16px; width: 600px; height: 380px; border-bottom: 1px solid #1A1A1A">
+        <sc-for list="{{gridY}}" as="g" hint-placeholder-count="5">
+          <div style="position: absolute; left: 0; right: 0; top: {{g.y}}px; height: 1px; background: #E5E5E5"></div>
+          <div style="position: absolute; left: -58px; width: 48px; top: {{g.ty}}px; text-align: right; font-size: 18px; color: #5E5E5E; font-variant-numeric: tabular-nums">{{g.label}}</div>
+        </sc-for>
+        <sc-for list="{{bars}}" as="b" hint-placeholder-count="4">
+          <div style="position: absolute; left: {{b.x}}px; top: {{b.y}}px; width: 110px; height: {{b.h}}px; background: {{b.col}}"></div>
+          <div style="position: absolute; left: {{b.x}}px; top: {{b.ly}}px; width: 110px; text-align: center; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums">{{b.v}}</div>
+        </sc-for>
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+          <div style="position: absolute; left: {{g.x}}px; top: 392px; width: 236px; text-align: center; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 22px; font-weight: 600">{{g.name}}</span>
+            <span style="font-size: 17px; color: #5E5E5E">{{g.sub}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="position: absolute; left: 0; top: 0; font-size: 17px; color: #5E5E5E">sCRPS skill</div>
+    </div>
+    <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 16px; padding-top: 8px">
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 22px">
+        <div style="display: flex; align-items: center; gap: 10px"><div style="width: 18px; height: 18px; background: #8E8E8E"></div>Fewer dimensions</div>
+        <div style="display: flex; align-items: center; gap: 10px"><div style="width: 18px; height: 18px; background: #084887"></div>Pruning</div>
+      </div>
+      <div style="font-family: 'STIX Two Text', serif; font-size: 22px; padding: 6px 0">skill = 1 − <span style="display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 18px"><span style="border-bottom: 1px solid #1A1A1A; padding: 0 4px">mean sCRPS, strategy</span><span style="padding: 0 4px">mean sCRPS, reference</span></span></div>
+      <p style="margin: 0; font-size: 20px; line-height: 1.35; color: #5E5E5E">Reconciling the complete graph is worse than not reconciling at all (0.513 vs 0.489 on the pruned series).</p>
+      <div style="position: relative; margin-top: auto; border-left: 5px solid #2E7D32; background: #EEF5EE; border-radius: 4px; padding: 14px 18px; display: flex; flex-direction: column; gap: 6px">
+        <span style="position: absolute; right: 10px; top: -12px; background: #FFFFFF; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #084887; border: 1px dashed #084887; border-radius: 3px; padding: 1px 6px">fragment</span>
+        <div style="font-size: 22px; line-height: 1.35">Comparable gains, slightly favouring pruning, with every dimension kept.</div>
+        <div style="font-size: 17px; color: #5E5E5E">One run per strategy: no uncertainty yet.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+// Pooled sCRPS skill (1 - ratio of means), MinT(WLS) on each strategy's own series
+// base: 0.557 -> 0.554, 0.489 -> 0.481; complete graph: 0.584 -> 0.554, 0.513 -> 0.481
+const GROUPS = [
+  { name: 'vs base forecasts', sub: 'not reconciled', vals: [0.5, 1.6] },
+  { name: 'vs complete graph', sub: 'reconciling everything', vals: [5.1, 6.2] }
+];
+const COLS = ['#8E8E8E', '#084887'];
+const H = 380, YMAX = 8;
+const sy = (v) => H - v / YMAX * H;
+
+class Component extends DCLogic {
+  renderVals() {
+    const bars = [];
+    const groups = GROUPS.map((g, i) => {
+      const x0 = 50 + i * 300;
+      g.vals.forEach((v, j) => {
+        bars.push({ x: x0 + j * 126, y: sy(v), h: H - sy(v), ly: sy(v) - 32, col: COLS[j], v: v.toFixed(1) + '%' });
+      });
+      return { ...g, x: x0 };
+    });
+    const gridY = [0, 2, 4, 6, 8].map((v) => ({ y: sy(v), ty: sy(v) - 12, label: v + '%' }));
+    return { bars, groups, gridY };
+  }
+}
+</script>
+</body>
+</html>

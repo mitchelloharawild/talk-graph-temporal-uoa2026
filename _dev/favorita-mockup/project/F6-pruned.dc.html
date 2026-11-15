@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F6 Pruning on a similar budget</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;family=Source+Code+Pro:wght@400;600&amp;family=STIX+Two+Text:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #FFFFFF; color: #1A1A1A; font-family: 'Source Sans 3', sans-serif; display: flex">
+  <div style="width: 792px; height: 720px; position: relative; box-sizing: border-box; background: #E5E5E5; padding: 124px 24px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px">
+    <div style="position: absolute; left: 0; right: 0; top: 0; height: 100px; background: #BFBFBF; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Source Code Pro', monospace; font-size: 22px; line-height: 1.35; text-align: center">min(sales) ≥ 100 every month<br>keep a split if &gt; 75% of children pass</div>
+    <dc-import name="FavGraph" which="pruned" width="700" height="520" node-size="20" hint-size="700px,520px"></dc-import>
+    <div style="display: flex; align-items: center; gap: 12px; font-size: 20px">
+      <span>1</span>
+      <div style="width: 240px; height: 14px; background: linear-gradient(to right, #E5E5E5, #084887); border: 1px solid #BFBFBF"></div>
+      <span>174,162 series</span>
+    </div>
+  </div>
+  <div style="flex-grow: 1; box-sizing: border-box; padding: 44px 40px; display: flex; flex-direction: column; gap: 18px">
+    <h3 style="margin: 0; font-size: 40px; font-weight: 600; line-height: 1.1">Pruning on a similar budget</h3>
+    <p style="margin: 0; font-size: 23px; line-height: 1.35">Same 65 nodes, pruned by graph search with <span style="font-family: 'Source Code Pro', monospace; font-size: 20px">cut-100</span>: <strong>5,315 series</strong> (5,412 / 5,529 at later origins).</p>
+    <p style="margin: 0; font-size: 21px; color: #5E5E5E">Constraints only for kept splits: an unbalanced graph.</p>
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) 72px; row-gap: 12px; column-gap: 10px; align-items: baseline; font-family: 'STIX Two Text', serif; font-size: 21px; line-height: 1.3">
+      <div><i>y</i><sub style="font-size: 14px">Total</sub> = Σ<sub style="font-size: 14px"><i>s</i> ∈ states</sub> <i>y</i><sub style="font-size: 14px"><i>s</i></sub></div>
+      <span style="font-family: 'Source Sans 3', sans-serif; font-size: 15px; color: #2E7D32; font-weight: 700">KEPT</span>
+      <div><i>y</i><sub style="font-size: 14px">[item i]</sub> = Σ<sub style="font-size: 14px"><i>k</i> ∈ stores</sub> <i>y</i><sub style="font-size: 14px">[item i], <i>k</i></sub></div>
+      <span style="font-family: 'Source Sans 3', sans-serif; font-size: 15px; color: #2E7D32; font-weight: 700">KEPT</span>
+      <div><i>y</i><sub style="font-size: 14px">[item j]</sub> <span style="color: #8E8E8E">no store split</span></div>
+      <span style="font-family: 'Source Sans 3', sans-serif; font-size: 15px; color: #8E8E8E; font-weight: 700">PRUNED</span>
+    </div>
+    <div style="margin-top: auto; border-left: 5px solid #2E7D32; background: #EEF5EE; border-radius: 4px; padding: 14px 20px; font-size: 23px; line-height: 1.35">Every dimension kept: item × store forecasts where the volume supports them.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F7 Two ways to spend 5,500 series</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;family=Source+Code+Pro:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #FFFFFF; color: #1A1A1A; font-family: 'Source Sans 3', sans-serif; box-sizing: border-box; padding: 34px 64px 28px; display: flex; flex-direction: column; gap: 16px">
+  <h3 style="margin: 0; font-size: 42px; font-weight: 600; line-height: 1.1">Two ways to spend ~5,500 series</h3>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+    <div style="background: #E5E5E5; padding: 16px 20px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <div style="align-self: stretch; display: flex; justify-content: space-between; align-items: baseline">
+        <span style="font-size: 26px; font-weight: 600">Fewer dimensions <span style="font-family: 'Source Code Pro', monospace; font-size: 18px; font-weight: 400; color: #5E5E5E">class-state</span></span>
+      </div>
+      <div style="align-self: stretch; font-size: 21px; color: #5E5E5E"><strong style="color: #1A1A1A">8 of 65</strong> nodes · 5,643 series · deepest: class × state</div>
+      <dc-import name="FavGraph" which="dimsub" width="520" height="380" node-size="18" hint-size="520px,380px"></dc-import>
+    </div>
+    <div style="background: #E5E5E5; padding: 16px 20px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <div style="align-self: stretch; display: flex; justify-content: space-between; align-items: baseline">
+        <span style="font-size: 26px; font-weight: 600">Pruning <span style="font-family: 'Source Code Pro', monospace; font-size: 18px; font-weight: 400; color: #5E5E5E">cut-100</span></span>
+      </div>
+      <div style="align-self: stretch; font-size: 21px; color: #5E5E5E"><strong style="color: #1A1A1A">65 of 65</strong> nodes · 5,315 series · deepest: 444 of 174,162</div>
+      <dc-import name="FavGraph" which="pruned" width="520" height="380" node-size="18" hint-size="520px,380px"></dc-import>
+    </div>
+  </div>
+  <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px">
+    <div style="display: flex; align-items: center; gap: 12px; font-size: 19px">
+      <span>1</span>
+      <div style="width: 200px; height: 14px; background: linear-gradient(to right, #E5E5E5, #084887); border: 1px solid #BFBFBF"></div>
+      <span>174,162 series</span>
+      <div style="width: 16px; height: 16px; border-radius: 50%; border: 1.5px dashed #8E8E8E; background: #FFFFFF; margin-left: 16px"></div>
+      <span>none kept</span>
+    </div>
+    <div style="position: relative; font-size: 24px; font-weight: 600; color: #084887">
+      <span style="position: absolute; right: 0; top: -22px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; border: 1px dashed #084887; border-radius: 3px; padding: 0 6px; font-weight: 400">fragment</span>
+      Grouped constraints drop dimensions; graph constraints drop series.
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
