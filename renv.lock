@@ -1199,8 +1199,8 @@
     },
     "distributional": {
       "Package": "distributional",
-      "Version": "0.9.0",
-      "Source": "Repository",
+      "Version": "0.9.0.9000",
+      "Source": "GitHub",
       "Title": "Vectorised Probability Distributions",
       "Authors@R": "c(person(given = \"Mitchell\", family = \"O'Hara-Wild\", role = c(\"aut\", \"cre\"), email = \"mail@mitchelloharawild.com\", comment = c(ORCID = \"0000-0001-6729-7695\")), person(given = \"Matthew\", family = \"Kay\", role = c(\"aut\"), comment = c(ORCID = \"0000-0001-9446-0419\")), person(given = \"Alex\", family = \"Hayes\", role = c(\"aut\"), comment = c(ORCID = \"0000-0002-4985-5160\")), person(given = \"Rob\", family = \"Hyndman\", role = c(\"aut\"), comment = c(ORCID = \"0000-0002-2140-5352\")), person(given = \"Earo\", family = \"Wang\", role = c(\"ctb\"), comment = c(ORCID = \"0000-0001-6448-5260\")), person(given = \"Vencislav\", family = \"Popov\", role = c(\"ctb\"), comment = c(ORCID = \"0000-0002-8073-4199\")), person(given = \"Stefano\", family = \"Damato\", role = c(\"ctb\"), comment = c(ORCID = \"0009-0001-0225-3736\")))",
       "Description": "Vectorised distribution objects with tools for manipulating,  visualising, and using probability distributions. Designed to allow model prediction outputs to return distributions rather than their parameters,  allowing users to directly interact with predictive distributions in a data-oriented workflow. In addition to providing generic replacements for p/d/q/r functions, other useful statistics can be computed including means, variances, intervals, and highest density regions.",
@@ -1239,11 +1239,16 @@
       "VignetteBuilder": "knitr",
       "Encoding": "UTF-8",
       "Language": "en-GB",
+      "Roxygen": "list(markdown = TRUE)",
       "Config/roxygen2/version": "8.0.0",
-      "NeedsCompilation": "no",
       "Author": "Mitchell O'Hara-Wild [aut, cre] (ORCID: <https://orcid.org/0000-0001-6729-7695>), Matthew Kay [aut] (ORCID: <https://orcid.org/0000-0001-9446-0419>), Alex Hayes [aut] (ORCID: <https://orcid.org/0000-0002-4985-5160>), Rob Hyndman [aut] (ORCID: <https://orcid.org/0000-0002-2140-5352>), Earo Wang [ctb] (ORCID: <https://orcid.org/0000-0001-6448-5260>), Vencislav Popov [ctb] (ORCID: <https://orcid.org/0000-0002-8073-4199>), Stefano Damato [ctb] (ORCID: <https://orcid.org/0009-0001-0225-3736>)",
       "Maintainer": "Mitchell O'Hara-Wild <mail@mitchelloharawild.com>",
-      "Repository": "P3M"
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "mitchelloharawild",
+      "RemoteRepo": "distributional",
+      "RemoteRef": "main",
+      "RemoteSha": "e2f50a0d8bdde69d471f9c20bfbb1f95d3f620a1"
     },
     "dplyr": {
       "Package": "dplyr",
@@ -1385,8 +1390,8 @@
     },
     "fable": {
       "Package": "fable",
-      "Version": "0.5.0",
-      "Source": "Repository",
+      "Version": "0.5.0.9000",
+      "Source": "GitHub",
       "Title": "Forecasting Models for Tidy Time Series",
       "Description": "Provides a collection of commonly used univariate and multivariate time series forecasting models including automatically selected exponential  smoothing (ETS) and autoregressive integrated moving average (ARIMA) models. These models work within the 'fable' framework provided by the 'fabletools' package, which provides the tools to evaluate, visualise, and combine models  in a workflow consistent with the tidyverse.",
       "Authors@R": "c(person(given = \"Mitchell\", family = \"O'Hara-Wild\", email = \"mail@mitchelloharawild.com\", role = c(\"aut\", \"cre\")), person(given = \"Rob\", family = \"Hyndman\", role = \"aut\"), person(given = \"Earo\", family = \"Wang\", role = \"aut\"), person(given = \"Gabriel\", family = \"Caceres\", role = \"ctb\", comment = \"NNETAR implementation\"), person(given = \"Christoph\", family = \"Bergmeir\", role = \"ctb\", comment = c(ORCID = \"0000-0002-3665-9021\")), person(given = \"Tim-Gunnar\",  family = \"Hensel\",  role = \"ctb\"), person(given = \"Timothy\",  family = \"Hyndman\",  role = \"ctb\"))",
@@ -1395,7 +1400,7 @@
       "BugReports": "https://github.com/tidyverts/fable/issues",
       "Depends": [
         "R (>= 3.4.0)",
-        "fabletools (>= 0.3.0)"
+        "fabletools (>= 0.5.0)"
       ],
       "Imports": [
         "Rcpp (>= 0.11.0)",
@@ -1430,16 +1435,21 @@
       "ByteCompile": "true",
       "Encoding": "UTF-8",
       "Language": "en-GB",
-      "RoxygenNote": "7.3.3",
-      "NeedsCompilation": "yes",
+      "Roxygen": "list(markdown = TRUE, roclets=c('rd', 'collate', 'namespace'))",
+      "Config/roxygen2/version": "8.0.0",
       "Author": "Mitchell O'Hara-Wild [aut, cre], Rob Hyndman [aut], Earo Wang [aut], Gabriel Caceres [ctb] (NNETAR implementation), Christoph Bergmeir [ctb] (ORCID: <https://orcid.org/0000-0002-3665-9021>), Tim-Gunnar Hensel [ctb], Timothy Hyndman [ctb]",
       "Maintainer": "Mitchell O'Hara-Wild <mail@mitchelloharawild.com>",
-      "Repository": "P3M"
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "tidyverts",
+      "RemoteRepo": "fable",
+      "RemoteRef": "main",
+      "RemoteSha": "4f567c70e90d2561c3de11dab838eb1aedd21386"
     },
     "fabletools": {
       "Package": "fabletools",
-      "Version": "0.8.0",
-      "Source": "Repository",
+      "Version": "0.8.0.9000",
+      "Source": "GitHub",
       "Title": "Core Tools for Packages in the 'fable' Framework",
       "Authors@R": "c(person(given = \"Mitchell\", family = \"O'Hara-Wild\", role = c(\"aut\", \"cre\"), email = \"mail@mitchelloharawild.com\", comment = c(ORCID = \"0000-0001-6729-7695\")), person(given = \"Rob\", family = \"Hyndman\", role = \"aut\"), person(given = \"Earo\", family = \"Wang\", role = \"aut\", comment = c(ORCID = \"0000-0001-6448-5260\")), person(given = \"Di\", family = \"Cook\", role = \"ctb\"), person(given = \"George\", family = \"Athanasopoulos\", role = \"ctb\"), person(given = \"David\", family = \"Holt\", role = \"ctb\"))",
       "Description": "Provides tools, helpers and data structures for developing models and time series functions for 'fable' and extension packages. These tools support a consistent and tidy interface for time series modelling and analysis.",
@@ -1462,7 +1472,7 @@
         "R6",
         "utils",
         "vctrs (>= 0.2.2)",
-        "distributional (>= 0.3.1)",
+        "distributional (>= 0.6.0)",
         "progressr",
         "lifecycle",
         "ggdist",
@@ -1483,21 +1493,28 @@
         "testthat",
         "tsibbledata (>= 0.2.0)",
         "lubridate",
+        "mixtime",
         "urca",
         "mvtnorm",
         "Matrix",
-        "ggtime"
+        "ggtime",
+        "graphvec"
       ],
       "VignetteBuilder": "knitr",
       "RdMacros": "lifecycle",
       "ByteCompile": "true",
       "Encoding": "UTF-8",
       "Language": "en-GB",
+      "Roxygen": "list(markdown = TRUE, roclets=c('rd', 'collate', 'namespace'))",
       "Config/roxygen2/version": "8.0.0",
-      "NeedsCompilation": "no",
       "Author": "Mitchell O'Hara-Wild [aut, cre] (ORCID: <https://orcid.org/0000-0001-6729-7695>), Rob Hyndman [aut], Earo Wang [aut] (ORCID: <https://orcid.org/0000-0001-6448-5260>), Di Cook [ctb], George Athanasopoulos [ctb], David Holt [ctb]",
       "Maintainer": "Mitchell O'Hara-Wild <mail@mitchelloharawild.com>",
-      "Repository": "P3M"
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "tidyverts",
+      "RemoteRepo": "fabletools",
+      "RemoteRef": "graphvec-agg-vec",
+      "RemoteSha": "4dc8a264b308806f3ac7b973c505a0f410372151"
     },
     "farver": {
       "Package": "farver",
@@ -1541,6 +1558,63 @@
       "Author": "Winston Chang [aut, cre], Posit Software, PBC [cph, fnd], Tessil [cph] (hopscotch_map library)",
       "Maintainer": "Winston Chang <winston@posit.co>",
       "Repository": "RSPM"
+    },
+    "feasts": {
+      "Package": "feasts",
+      "Version": "0.5.0.9000",
+      "Source": "GitHub",
+      "Title": "Feature Extraction and Statistics for Time Series",
+      "Description": "Provides a collection of features, decomposition methods,  statistical summaries and graphics functions for the analysing tidy time series data. The package name 'feasts' is an acronym comprising of its key features: Feature Extraction And Statistics for Time Series.",
+      "Authors@R": "c( person(\"Mitchell\", \"O'Hara-Wild\", email = \"mail@mitchelloharawild.com\", role = c(\"aut\", \"cre\")), person(\"Rob\", \"Hyndman\", role = \"aut\"), person(\"Earo\", \"Wang\", role = \"aut\"), person(\"Di\", \"Cook\", role = \"ctb\"), person(\"Thiyanga\", \"Talagala\", role = \"ctb\", comment = \"Correlation features\"), person(\"Leanne\", \"Chhay\", role = \"ctb\", comment = \"Guerrero's method\") )",
+      "Depends": [
+        "R (>= 3.5.0)",
+        "fabletools (>= 0.3.1)"
+      ],
+      "Imports": [
+        "rlang (>= 0.2.0)",
+        "tibble (>= 1.4.1)",
+        "tsibble (>= 0.9.0)",
+        "ggplot2 (>= 3.0.0)",
+        "dplyr (>= 1.0.0)",
+        "tidyr (>= 0.8.3)",
+        "vctrs",
+        "slider",
+        "utils",
+        "lifecycle",
+        "ggtime"
+      ],
+      "Suggests": [
+        "tsibbledata",
+        "pillar (>= 1.0.1)",
+        "knitr",
+        "rmarkdown",
+        "testthat",
+        "covr",
+        "seasonal",
+        "urca",
+        "fracdiff",
+        "fable",
+        "mixtime",
+        "ggrepel"
+      ],
+      "ByteCompile": "true",
+      "VignetteBuilder": "knitr",
+      "License": "GPL-3",
+      "URL": "http://feasts.tidyverts.org/, https://github.com/tidyverts/feasts",
+      "BugReports": "https://github.com/tidyverts/feasts/issues",
+      "Encoding": "UTF-8",
+      "Roxygen": "list(markdown = TRUE, roclets=c('rd', 'collate', 'namespace'))",
+      "Language": "en-GB",
+      "RdMacros": "lifecycle",
+      "Config/roxygen2/version": "8.0.0",
+      "Author": "Mitchell O'Hara-Wild [aut, cre], Rob Hyndman [aut], Earo Wang [aut], Di Cook [ctb], Thiyanga Talagala [ctb] (Correlation features), Leanne Chhay [ctb] (Guerrero's method)",
+      "Maintainer": "Mitchell O'Hara-Wild <mail@mitchelloharawild.com>",
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "tidyverts",
+      "RemoteRepo": "feasts",
+      "RemoteRef": "main",
+      "RemoteSha": "770f62b83c1999058120cefeb524a3c6df8b82fd"
     },
     "fontawesome": {
       "Package": "fontawesome",
@@ -1885,8 +1959,8 @@
     },
     "ggtime": {
       "Package": "ggtime",
-      "Version": "1.1.0",
-      "Source": "Repository",
+      "Version": "1.1.0.9000",
+      "Source": "GitHub",
       "Title": "Grammar of Graphics and Plot Helpers for Time Series Visualization",
       "Authors@R": "c( person( given = \"Mitchell\", family = \"O'Hara-Wild\", role = c(\"aut\", \"cre\"), email = \"mail@mitchelloharawild.com\", comment = c(ORCID = \"0000-0001-6729-7695\") ), person( given = \"Cynthia A.\",  family = \"Huang\", role = c(\"aut\"),  comment = c(ORCID = \"0000-0002-9218-987X\") ), person( given = \"Matthew\",  family = \"Kay\", role = c(\"aut\"),  comment = c(ORCID = \"0000-0001-9446-0419\") ), person( given = \"Rob\", family = \"Hyndman\", role = c(\"aut\"), comment = c(ORCID = \"0000-0002-2140-5352\") ), person( given = \"Earo\", family = \"Wang\", role = c(\"ctb\"), comment = c(ORCID = \"0000-0001-6448-5260\") ) )",
       "Description": "Extends the capabilities of 'ggplot2' by providing grammatical elements and plot helpers designed for visualizing temporal patterns. The  package implements a grammar of temporal graphics, which leverages calendar structures to highlight changes over time. The package also provides plot  helper functions to quickly produce commonly used time series graphics, including time plots, season plots, and seasonal sub-series plots.",
@@ -1906,7 +1980,7 @@
         "vctrs",
         "cli",
         "vecvec",
-        "mixtime (>= 0.3.0)",
+        "mixtime (>= 0.3.0.9000)",
         "S7",
         "utils"
       ],
@@ -1929,12 +2003,17 @@
       ],
       "Config/testthat/edition": "3",
       "Encoding": "UTF-8",
+      "Roxygen": "list(markdown = TRUE)",
       "BugReports": "https://github.com/mitchelloharawild/ggtime/issues",
       "Config/roxygen2/version": "8.0.0",
-      "NeedsCompilation": "no",
       "Author": "Mitchell O'Hara-Wild [aut, cre] (ORCID: <https://orcid.org/0000-0001-6729-7695>), Cynthia A. Huang [aut] (ORCID: <https://orcid.org/0000-0002-9218-987X>), Matthew Kay [aut] (ORCID: <https://orcid.org/0000-0001-9446-0419>), Rob Hyndman [aut] (ORCID: <https://orcid.org/0000-0002-2140-5352>), Earo Wang [ctb] (ORCID: <https://orcid.org/0000-0001-6448-5260>)",
       "Maintainer": "Mitchell O'Hara-Wild <mail@mitchelloharawild.com>",
-      "Repository": "P3M"
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "mitchelloharawild",
+      "RemoteRepo": "ggtime",
+      "RemoteRef": "main",
+      "RemoteSha": "d2faafec5cffd81918eecfaf1f9ce694ea0c992f"
     },
     "glue": {
       "Package": "glue",
@@ -2075,30 +2154,50 @@
     "graphvec": {
       "Package": "graphvec",
       "Version": "0.1.0",
-      "Source": "Repository",
+      "Source": "GitHub",
       "Title": "Vectorised Graph Data Structures",
       "Authors@R": "c(person(given = \"Mitchell\", family = \"O'Hara-Wild\", role = c(\"aut\", \"cre\"), email = \"mail@mitchelloharawild.com\", comment = c(ORCID = \"0000-0001-6729-7695\")))",
       "Description": "Extends vectors to include graph relationships between their elements, and offers tools to compute useful summaries of the graph structure for use in summarising, filtering, and otherwise manipulating the graph. Node identity is positional rather than value-based, so isolated nodes and repeated values are represented without special handling. Three complementary data structures are provided, each an ordinary vector that stays a column in a data frame and slices consistently with it: 'node_vec' is vectorised along the nodes of a graph, 'edge_vec' is vectorised along its edges, and 'agg_vec' (with the tabular 'agg_df') represents the aggregation structure common in data analysis, such as a total row over a set of categories. This makes graph relationships a native part of tidy rectangular data analysis workflows, alongside tools such as those in 'dplyr'. Each of these can also be converted to 'igraph' objects for further analysis.",
       "License": "MIT + file LICENSE",
       "Imports": [
-        "tibble"
+        "cli",
+        "tibble",
+        "vctrs (>= 0.6.0)"
       ],
       "Suggests": [
+        "callr",
         "crayon",
         "dplyr",
+        "ggplot2",
         "igraph",
         "pillar",
-        "testthat (>= 3.0.0)"
+        "purrr",
+        "readr",
+        "stringr",
+        "testthat (>= 3.0.0)",
+        "tidyr",
+        "tsibble",
+        "waldo"
       ],
       "Config/testthat/edition": "3",
       "Encoding": "UTF-8",
+      "Roxygen": "list(markdown = TRUE)",
       "Config/roxygen2/version": "8.0.0",
       "URL": "https://pkg.mitchelloharawild.com/graphvec/, https://github.com/mitchelloharawild/graphvec",
       "BugReports": "https://github.com/mitchelloharawild/graphvec/issues",
-      "NeedsCompilation": "no",
+      "Config/rextendr/version": "0.5.0",
+      "SystemRequirements": "Cargo (Rust's package manager), rustc >= 1.85.0, xz",
+      "Depends": [
+        "R (>= 4.2)"
+      ],
       "Author": "Mitchell O'Hara-Wild [aut, cre] (ORCID: <https://orcid.org/0000-0001-6729-7695>)",
       "Maintainer": "Mitchell O'Hara-Wild <mail@mitchelloharawild.com>",
-      "Repository": "CRAN"
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "mitchelloharawild",
+      "RemoteRepo": "graphvec",
+      "RemoteRef": "main",
+      "RemoteSha": "315b9b296e39774429e51fc3c29859531495376d"
     },
     "gt": {
       "Package": "gt",
@@ -3015,8 +3114,8 @@
     },
     "mixtime": {
       "Package": "mixtime",
-      "Version": "0.4.0",
-      "Source": "Repository",
+      "Version": "0.4.0.9000",
+      "Source": "GitHub",
       "Title": "Mixed Temporal Vectors and Operations",
       "Authors@R": "c(person(given = \"Mitchell\", family = \"O'Hara-Wild\", email = \"mail@mitchelloharawild.com\", role = c(\"aut\", \"cre\"), comment = c(ORCID = \"0000-0001-6729-7695\")), person(given = \"Cynthia\", family = \"Huang\", role = \"ctb\", comment = c(ORCID = \"0000-0002-9218-987X\")), person(given = \"Rob\", family = \"Hyndman\", role = \"ctb\", comment = c(ORCID = \"0000-0002-2140-5352\")))",
       "Description": "Flexible time classes for time series analysis and forecasting with mixed temporal granularities. Supports linear and cyclical time  representations in discrete and continuous forms, with timezone support,  across multiple calendar systems including Gregorian and ISO week date  calendars. Time points are stored numerically relative to a chronon; an  atomic time granule defined by time units of a calendar. Calendrical  arithmetic enables conversion between time granules (e.g. days to months)  and calendar systems. Multi-unit arithmetic allows for temporal analysis with other granules of common calendars (e.g. fortnights are 2-week units). Time vectors of different granularities (e.g. monthly and quarterly) can be combined in a single vector, making 'mixtime' ideal for data that changes observation frequency over time or requires temporal reconciliation across  scales. The package is extensible, allowing users to define custom calendars  that build upon civil and astronomical time systems.",
@@ -3025,6 +3124,7 @@
       "BugReports": "https://github.com/mitchelloharawild/mixtime/issues",
       "Encoding": "UTF-8",
       "Language": "en-GB",
+      "Roxygen": "list(markdown = TRUE)",
       "Depends": [
         "R (>= 3.0.2)"
       ],
@@ -3033,7 +3133,7 @@
         "vctrs",
         "rlang",
         "cli",
-        "S7",
+        "S7 (>= 0.2.2.9000)",
         "vecvec (>= 1.2.0)",
         "tzdb",
         "methods"
@@ -3055,10 +3155,14 @@
       "RdMacros": "lifecycle",
       "VignetteBuilder": "knitr",
       "Config/roxygen2/version": "8.0.0",
-      "NeedsCompilation": "yes",
       "Author": "Mitchell O'Hara-Wild [aut, cre] (ORCID: <https://orcid.org/0000-0001-6729-7695>), Cynthia Huang [ctb] (ORCID: <https://orcid.org/0000-0002-9218-987X>), Rob Hyndman [ctb] (ORCID: <https://orcid.org/0000-0002-2140-5352>)",
       "Maintainer": "Mitchell O'Hara-Wild <mail@mitchelloharawild.com>",
-      "Repository": "P3M"
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "mitchelloharawild",
+      "RemoteRepo": "mixtime",
+      "RemoteRef": "main",
+      "RemoteSha": "b6216b090c0ba3c7a731d0d85be243c0e6686e79"
     },
     "modelr": {
       "Package": "modelr",
@@ -4749,11 +4853,13 @@
       ],
       "Imports": [
         "anytime (>= 0.3.1)",
+        "cli",
         "dplyr (>= 1.1.0)",
         "generics",
         "lifecycle",
         "lubridate (>= 1.7.0)",
         "methods",
+        "mixtime",
         "rlang (>= 1.0.0)",
         "tibble (>= 3.0.0)",
         "tidyselect (>= 1.0.0)",
@@ -4761,6 +4867,7 @@
       ],
       "Suggests": [
         "ggplot2 (>= 3.3.0)",
+        "graphvec",
         "hms",
         "knitr",
         "nanotime",
@@ -4779,17 +4886,15 @@
       "Language": "en-GB",
       "LazyData": "true",
       "Roxygen": "list(markdown = TRUE)",
-      "RoxygenNote": "7.3.3",
+      "Config/roxygen2/version": "8.0.0",
+      "Author": "Earo Wang [aut] (ORCID: <https://orcid.org/0000-0001-6448-5260>), Di Cook [aut, ths] (ORCID: <https://orcid.org/0000-0002-3813-7155>), Rob Hyndman [aut, ths] (ORCID: <https://orcid.org/0000-0002-2140-5352>), Mitchell O'Hara-Wild [aut, cre] (ORCID: <https://orcid.org/0000-0001-6729-7695>), Tyler Smith [ctb], Wil Davis [ctb]",
+      "Maintainer": "Mitchell O'Hara-Wild <mail@mitchelloharawild.com>",
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
-      "RemoteRepo": "tsibble",
       "RemoteUsername": "tidyverts",
-      "RemotePkgRef": "tidyverts/tsibble",
-      "RemoteRef": "HEAD",
-      "RemoteSha": "720cba7c8ab2ddba84cd5db281b45b12bf3b361c",
-      "NeedsCompilation": "no",
-      "Author": "Earo Wang [aut] (ORCID: <https://orcid.org/0000-0001-6448-5260>), Di Cook [aut, ths] (ORCID: <https://orcid.org/0000-0002-3813-7155>), Rob Hyndman [aut, ths] (ORCID: <https://orcid.org/0000-0002-2140-5352>), Mitchell O'Hara-Wild [aut, cre] (ORCID: <https://orcid.org/0000-0001-6729-7695>), Tyler Smith [ctb], Wil Davis [ctb]",
-      "Maintainer": "Mitchell O'Hara-Wild <mail@mitchelloharawild.com>"
+      "RemoteRepo": "tsibble",
+      "RemoteRef": "mixtime",
+      "RemoteSha": "1998df7cc4490764b2303c6b656811173868e584"
     },
     "tzdb": {
       "Package": "tzdb",
