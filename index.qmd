@@ -21,7 +21,8 @@ citation:
   event-title: "University of Auckland Statistics seminar"
   event-place: "Auckland, New Zealand"
   genre: "Seminar"
-slides-hub:
+hub:
+  repo: mitchelloharawild/slides
   slug: UoA2026
 ---
 
