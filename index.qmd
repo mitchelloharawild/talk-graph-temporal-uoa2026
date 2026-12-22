@@ -18,7 +18,7 @@ pagetitle: "Graphs for forecasting many related time series"
 date: 2026-11-18
 author: "Mitchell O'Hara-Wild"
 citation:
-  event-title: "University of Auckland Statistics seminar"
+  event-title: "University of Auckland"
   event-place: "Auckland, New Zealand"
   genre: "Seminar"
 hub:
